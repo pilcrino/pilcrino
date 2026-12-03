@@ -41,6 +41,7 @@ test('plan-content: a Google results page gives engine google and its own shape 
   assert.ok(v.text.length > 0)
   assert.ok(Array.isArray(v.links) && v.links.length > 0)
   assert.equal(v.topResults, undefined)
+  assert.equal(Object.hasOwn(v, 'resultCount'), false)
 })
 
 test('plan-content: a Google check page is still blocked unusual_traffic', () => {
