@@ -15,10 +15,9 @@ Blog posts for your product's blog, written inside Claude Code.
 - **Research first, with sources.** Search results, plus Reddit and X if you
   turn them on, read in its own signed-in browser. Every post targets one query
   and answers it within the first forty words, the shape AI assistants quote.
-  Search results come from Bing in Pilcrino's own browser by default, with no
-  robot checks. You can pick Google instead, in Pilcrino's browser (one robot
-  check per run) or through a small Pilcrino extension in your own browser (no
-  checks, one install by hand); setup asks.
+  Search results come from Google, in Pilcrino's own browser by default (one
+  robot check per run). The recommended choice is a small Pilcrino extension
+  in your own browser (no checks, one install by hand); setup asks.
 - **Competitor fact sheets.** It reads each competitor's pricing and
   features and dates the sheet. It offers to read a sheet older than 14 days
   again before a post uses it, and the reviewer checks competitor prices in
@@ -177,8 +176,9 @@ for your system for anything missing.
 Accounts:
 
 - GitHub, for the repository your posts go into.
-- Google, for research, only if you pick Google in Pilcrino's own browser at
-  setup (the default, Bing, needs no account).
+- Google, for research, only if you keep the default search source, Google in
+  Pilcrino's own browser (the recommended extension searches in your own
+  browser, which is already signed in).
 - Reddit and X, only if you turn those research sources on in setup.
 - WordPress, only for WordPress publishing (beta): an application password (in WordPress admin, Users, Profile,
   Application Passwords). Pilcrino creates drafts with it and never publishes.
@@ -371,16 +371,16 @@ Cmd+Q; closing it with the red button is not enough, and quitting your own
 Chrome by mistake leaves Pilcrino waiting.
 
 Where search results come from is the `research.serp` setting that setup asks
-about. By default they come from Bing, in Pilcrino's own browser: nothing to
-install, no robot checks, and research runs while you are away. If you chose
-Google in Pilcrino's browser, Google asks it to prove it is not a robot once
-per session (about every three hours): Pilcrino brings its window forward with
-a tab titled "Pilcrino: pass the check"; pass it there and retry. A run while
-you are away waits for you on that check.
+about. By default they come from Google, in Pilcrino's own browser. Google
+asks it to prove it is not a robot once per session (about every three hours):
+Pilcrino brings its window forward with a tab titled "Pilcrino: pass the
+check"; pass it there and retry. A run while you are away waits for you on
+that check.
 
-If you chose the Pilcrino extension, Google searches run in your own browser
-instead: setup copies the extension to `~/.pilcrino/extension` and walks you
-through loading it once (`chrome://extensions`, Developer mode, Load unpacked;
+The recommended choice is the Pilcrino extension: Google searches run in your
+own browser instead, with no checks, so research runs while you are away.
+Setup copies the extension to `~/.pilcrino/extension` and walks you through
+loading it once (`chrome://extensions`, Developer mode, Load unpacked;
 load it in one browser only). For each search the extension opens a background
 tab in your browser, reads the results and closes it; a tab Google blocks stays
 open for you. It touches only tabs it opened, never your own, and talks only to
@@ -791,6 +791,13 @@ Pilcrino is made by Slav and writes the posts on Slav's own blogs.
 [GitHub @lucky72o](https://github.com/lucky72o)
 
 ## Changelog
+
+### 0.64.0 - Bing dropped as a search source
+
+- `research.serp` takes two values: `google` (Google in Pilcrino's own browser, the default when the key is absent) and `extension` (Google through the Pilcrino extension in your own browser, the recommended choice). The Bing search branch, its check detection and its tests are gone from both research skills and the browser server.
+- Why: 0.63.0 made Bing the default on the assumption that it shows no robot check, but on 2026-12-03 a real headless research run hit Bing's "One last step, please solve the challenge below" page on the first search, so Bing is no better than Google there.
+- A config with `research.serp: bing` now fails validation: change it to `google` or `extension`, by hand or by re-running blog-setup.
+- Validator check 17: `research.serp`, when given, is google or extension.
 
 ### 0.63.0 - Search results from Bing, Google, or the Pilcrino extension
 
