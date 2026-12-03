@@ -284,16 +284,18 @@ test('hasUnionMerge and parseArgs', () => {
   assert.throws(() => parseArgs(['--bogus']), /unknown argument/)
 })
 
-test('check 17: research.serp accepts bing, google and extension, refuses others, passes when absent', () => {
-  for (const v of ['bing', 'google', 'extension']) {
+test('check 17: research.serp accepts google and extension, refuses bing and others, passes when absent', () => {
+  for (const v of ['google', 'extension']) {
     const r = run(repo(FILES.replace('research:\n', `research:\n  serp: ${v}\n`)))
     assert.equal(r.status, 0, v)
     assert.match(r.out, /All 17 checks pass/)
   }
-  const bad = run(repo(FILES.replace('research:\n', 'research:\n  serp: duckduckgo\n')))
-  assert.equal(bad.status, 1)
-  assert.deepEqual(failing(bad.out), [17])
-  assert.match(bad.out, /research\.serp must be one of bing, google, extension/)
+  for (const v of ['bing', 'duckduckgo']) {
+    const bad = run(repo(FILES.replace('research:\n', `research:\n  serp: ${v}\n`)))
+    assert.equal(bad.status, 1, v)
+    assert.deepEqual(failing(bad.out), [17])
+    assert.match(bad.out, new RegExp(`research\\.serp must be one of google, extension, got "${v}"`))
+  }
   const absent = run(repo(FILES))
   assert.equal(absent.status, 0)
   assert.equal(absent.out.split('\n').filter((l) => l.startsWith('ok  ')).length, 17)

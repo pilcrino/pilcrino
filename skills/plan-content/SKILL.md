@@ -44,7 +44,7 @@ elsewhere; they are the same values as `$CONSOLE_RESEARCH_REQUEST` and
    listed as anything but `signed_in` means skip Step 5b's X round. The
    sites in play are `google` only under `{serp}: google`, plus `reddit` and
    `x` unless Step 0's research switches turned them off; a switched-off site
-   (and Google under `bing` or `extension`) is never probed, never required and
+   (and Google under `extension`) is never probed, never required and
    its listed state is ignored. Call `login_status` only for the
    sites in play the line does not list, and not at all when it lists them
    all. Google (when in play), and Reddit when it is in play, must be `signed_in`: any
@@ -57,8 +57,7 @@ elsewhere; they are the same values as `$CONSOLE_RESEARCH_REQUEST` and
    Under `{serp}: google`, a Google block later in the run (unusual-traffic
    check or `/sorry`) is retried once in a new tab after two consecutive
    30000 ms `wait` calls (Step 4); if it persists, the run fails with `blocked`.
-   Under `bing` a Bing check is handled the same way with the Bing
-   sentence; under `extension` a check or consent page in the owner's browser
+   Under `extension` a check or consent page in the owner's browser
    fails with `extension_blocked`, and a silent, missing or outdated extension
    with `extension_not_connected` (Step 4). The search round is never
    skipped. A Reddit thread whose capture fails is skipped; the run fails
@@ -246,9 +245,9 @@ there is no profile or competitors dir; say so once and continue.
   Reddit off for this run (no sign-in check, no thread reading in Step 5) and
   `modules.x_research: false` turns X off (no sign-in check, no Step 5b). A
   key that is missing or `true` leaves the source on. Without a config both
-  stay on. `research.serp` (`bing` when missing; keep it as `{serp}`) decides
-  where Step 4 searches: `bing` or `google` in the Pilcrino browser, or
-  `extension` through `serp_search` in the owner's own browser.
+  stay on. `research.serp` (`google` when missing; keep it as `{serp}`) decides
+  where Step 4 searches: `google` in the Pilcrino browser, or `extension`
+  through `serp_search` in the owner's own browser.
 
 ## Step 1: Read what exists
 
@@ -307,9 +306,9 @@ mcp__plugin_pilcrino_pilcrino-browser__login_status
 ```
 
 The list is `["google", "reddit", "x"]` under `{serp}: google` unless a
-research switch (Step 0) turned Reddit or X off; under `bing` and `extension`
-Google is left out (Bing needs no account; the extension searches in the
-owner's own browser, already signed in). An empty list means no call. Google
+research switch (Step 0) turned Reddit or X off; under `extension` Google is
+left out (the extension searches in the owner's own browser, already signed
+in). An empty list means no call. Google
 (when listed), and Reddit when it is on, must return `signed_in`. Otherwise:
 - `signed_out`: call `mcp__plugin_pilcrino_pilcrino-browser__open_login` with the signed-out
   required sites, then stop: "Sign in to <site> in the Pilcrino window that just
@@ -342,8 +341,8 @@ scratch directory path as given.
 Call `mcp__plugin_pilcrino_pilcrino-browser__tabs` with `action: open` once and keep the tab
 id. Searches run one at a time in that one tab, never in parallel tabs: each
 search is one `navigate`, then one `capture` to `{raw}/<round>-<n>.json` with the
-page script. Between two search `navigate` calls (Google or Bing), `wait` (`tabId`, `ms`)
-4000 to 6000 ms. Reddit and X rounds use their own single tab the same way:
+page script. Between two Google `navigate` calls, `wait` (`tabId`, `ms`) 4000
+to 6000 ms. Reddit and X rounds use their own single tab the same way:
 
 ```
 mcp__plugin_pilcrino_pilcrino-browser__capture
@@ -351,14 +350,9 @@ mcp__plugin_pilcrino_pilcrino-browser__capture
   outFile: {raw}/<round>-<n>.json
   script: |
     // pilcrino-plan-content-capture-script
-    const bing = /^(www\.)?bing\.com$/.test(location.hostname);
     if (/(^|\.)google\.[a-z.]+$/.test(location.hostname) && (/unusual traffic/i.test(document.body.innerText) || location.pathname.startsWith('/sorry'))) return { blocked: 'unusual_traffic', engine: 'google', url: location.href, query: new URLSearchParams(location.search).get('q') };
-    if (bing && /verify you are human/i.test(document.body.innerText)) return { engine: 'bing', blocked: 'bing_check', url: location.href, query: new URLSearchParams(location.search).get('q') };
-    return { engine: bing ? 'bing' : 'google', resultCount: document.querySelectorAll('li.b_algo').length, url: location.href, title: document.title, text: document.body.innerText.substring(0, 20000), links: Array.from(document.querySelectorAll('a[href]')).slice(0, 200).map(a => ({ href: a.href, text: a.innerText.trim().substring(0, 120) })) }
+    return { engine: 'google', url: location.href, title: document.title, text: document.body.innerText.substring(0, 20000), links: Array.from(document.querySelectorAll('a[href]')).slice(0, 200).map(a => ({ href: a.href, text: a.innerText.trim().substring(0, 120) })) }
 ```
-
-`resultCount` counts Bing's organic results and is 0 on Google pages, where it
-means nothing.
 
 Then `Read` the file. Close each tab this run still owns with `tabs`
 `action: close` (one call per `tabId`) when Step 6 ends; a tab the browser
@@ -385,29 +379,9 @@ product, still two per bucket where the bucket applies.
 ## Step 4: Search
 
 Branch on `{serp}` (Step 0). Every captured file carries `engine`, and the
-SERP notes file (below) opens with the line `Engine: google` or `Engine: bing`.
+SERP notes file (below) opens with the line `Engine: google`.
 
-### `{serp}: bing` (the default)
-
-For each query, `navigate` to `https://www.bing.com/search?q=<url-encoded query>`
-and `capture` it with the page script (Step 2), then `Read` the file. Wait 4000
-to 6000 ms between navigates (Step 2). Read the result page as
-`references/queries.md` says for Bing: no AI Overview and no Discussions block.
-
-- `resultCount` is 0 and there is no `blocked`: a query with no results, not a
-  check. `wait` 4000 ms, `navigate` and `capture` once more; still 0: write
-  the notes entry with `Organic: no results on Bing` and go on to the next
-  query.
-- `blocked` (`bing_check`): the browser has left that tab open titled
-  "Pilcrino: pass the check", brought its window forward and stopped owning it;
-  open a new tab and use it for the rest of the run, as the Google paragraph
-  below says. Interactive: stop at once and tell the owner, word for word,
-  `Bing is asking for a check. Pass it in the Pilcrino browser window that is open, then tell me to carry on.`
-  then retry the query in the new tab. Autopilot: `wait` 30000 ms twice in
-  the new tab, retry once; still blocked: fail with `blocked` and the detail
-  `Bing is asking for a check. Pass it in the Pilcrino browser window that is open, then run the research again.`
-
-### `{serp}: extension`
+### `{serp}: extension` (recommended)
 
 Open one `about:blank` tab with `tabs` `action: open` at the start of the round
 and keep it only for pacing: the 4000 to 6000 ms `wait` (`tabId`, `ms`)
@@ -439,11 +413,12 @@ read it as a Google page (`references/queries.md`).
   `extension_outdated`: interactive, say in plain words that the Pilcrino
   extension did not answer and that their browser must be running with the
   extension loaded (for `extension_outdated`, repeat the tool's hint: it says
-  which side to update), and offer two ways on: retry, or Bing for this run
-  (then open a tab and follow the `bing` branch). Autopilot: fail with
+  which side to update), and offer two ways on: retry, or Google in the
+  Pilcrino browser for this run (then run Step 2's sign-in gate for `google`
+  and follow the `google` branch). Autopilot: fail with
   `extension_not_connected` and the tool's message as the detail.
 
-### `{serp}: google` (unchanged)
+### `{serp}: google` (the default)
 
 For each query, `navigate` to `https://www.google.com/search?q=<url-encoded query>&hl=en&gl=us`
 and `capture` it with the page script (Step 2), then `Read` the file. If the
@@ -818,7 +793,7 @@ note, not moved behind posts that need nothing.
 - [ ] Standalone, module on: an idea naming a competitor with no profile is added as `planned` with a `Profile first: <name>, <name>` line after its `Mention:` line, and the report says it waits for the fact sheets and that the post workflow offers to research them
 - [ ] Registered: an idea naming a competitor with no profile is reported with the add command (`/pilcrino:research-competitor <name>`), not added
 - [ ] Autopilot, module on: the `competitors` array holds every chosen and skipped competitor and every name the ideas use, up to 30
-- [ ] Browser tabs this run still owns closed (a tab released on a Google or Bing check stays open)
+- [ ] Browser tabs this run still owns closed (a tab released on Google's check stays open)
 - [ ] Interactive run: the first message said "This takes about 30 minutes."
 - [ ] Every search query in the bank captured, or the owner said to end the search round; a check stopped the run and asked the owner (autopilot: failed with `blocked`, or `extension_blocked` under `extension`); a query with no results was retried once and recorded
 - [ ] Chat report under 25 lines, one "write these first" order (the plan's), plain words (fact sheet, no "cap"), owner-named and research-added competitors told apart, and standalone it ends with the plan file path

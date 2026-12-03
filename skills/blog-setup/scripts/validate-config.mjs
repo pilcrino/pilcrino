@@ -227,7 +227,7 @@ export function runChecks(cfg, { repo, fs = { existsSync, readFileSync, statSync
   })())
 
   const serp = get(cfg, 'research.serp')
-  check(17, 'The search source, when given, is bing, google or extension', serp !== undefined && !['bing', 'google', 'extension'].includes(serp) && `research.serp must be one of bing, google, extension, got ${JSON.stringify(serp)}`)
+  check(17, 'The search source, when given, is google or extension', serp !== undefined && !['google', 'extension'].includes(serp) && `research.serp must be one of google, extension, got ${JSON.stringify(serp)}`)
 
   return out
 }
