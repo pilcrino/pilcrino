@@ -1756,8 +1756,9 @@ its freshness defensively at Stage 1.5c before research analysis runs.
 ## The 14-day freshness contract
 
 Every profile carries a `**Last verified:**` date. A profile older than 14
-days is stale: the workflow hard-halts and asks a human to refresh it
-before the post can proceed. To refresh a profile, re-visit the
+days is stale. A post run refreshes a stale profile itself before going on
+(the Pilcrino app refreshes profiles ahead of time); it stops and asks only
+when that refresh fails. To refresh a profile, re-visit the
 competitor's own pricing/features pages, update every section below with
 current information, and set `**Last verified:**` to today's date.
 

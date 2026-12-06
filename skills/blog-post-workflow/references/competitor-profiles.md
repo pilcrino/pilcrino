@@ -37,7 +37,9 @@ From then on every read of a profile in this run opens
    `<source>` has no valid Last verified date". Otherwise compute
    `(today - lastVerified).days` with `date +%Y-%m-%d`; more than 14 is a hard
    stop: "`<Name>` profile on `<source>` last verified `<date>` (`<N>` days,
-   contract 14)".
+   contract 14)". Interactive runs refresh a stale profile first, without
+   asking (editor persona Stage 0); the hard stop applies only when that
+   refresh fails.
 3. **Content at intake** (such as checking a claimed feature gap): run
    `git show <commit>:<file>` when `commit` is set. Read `file` from the
    working tree only when `source` is `worktree`.
