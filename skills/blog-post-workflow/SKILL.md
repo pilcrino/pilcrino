@@ -246,7 +246,9 @@ If `current_stage` hasn't advanced, resume treats the stage as incomplete and re
 
 Expected file-producing image filenames = every file-producing slot's `Suggested filename` in `images.md`: every entry whose `Type` is `remotion` or `ai-prompt` (codex-generated since v0.4.0). Only `Type: screenshot` slots never produce a file through the pipeline (the builder records them as `screenshot_pending` on every run, even after the owner saved the file) and are excluded from the comparison. Whether a `screenshot` slot is done is read from the disk, never from the builder's manifest: its file exists at `{assets_dir}/<slug>/<Suggested filename>`.
 
-4. Brief the user: "Resuming <slug>, next step is <description>."
+**Research rows skip a finished source.** When `current_stage` is a research stage (`chrome_fetch` to `x_deep_fetch`) and that stage's source is already kept (§Research stages and the kept line, under Step 4), the source is not fetched again: continue with the next enabled source in order (Step 4.7 Reddit, Step 4.8 X, Step 4.85 competitors, then Step 5), each self-gating as usual.
+
+4. Brief the user: "Resuming <slug>, next step is <description>." When resume lands in research (Steps 4 to 4.85) and at least one source is kept, say the kept line instead: "Resuming <slug>: <kept sources> kept from the earlier run, starting the <source> research again from the beginning." With nothing kept, the plain brief.
 
 ### Step 2.5, From the plan (standalone blogs)
 
@@ -326,7 +328,16 @@ When intake is complete, continue to Step 4.
 
 ### Step 4, Browser SERP fetch (Stage 1a, main session, MCP)
 
-**Preflight:** run the sign-in gate in §Browser above (`login_status`). Any site not `signed_in` → stop (or park) per that section.
+**Preflight:** run the sign-in gate in §Browser above (`login_status`). Any site not `signed_in` → stop (or park) per that section. Then set `current_stage=chrome_fetch` (below).
+
+#### Research stages and the kept line
+
+Each research source records its own stage before its first capture, so a stop inside it resumes there and not at Google: Step 4 sets `current_stage=chrome_fetch`, Step 4.7 sets `reddit_fetch`, Step 4.8 sets `x_fetch`, each with `current_owner=blog-post-workflow` and `last_updated=<now>`.
+
+A source is **kept** when both hold: its checklist items are ticked (Stage 1a for Google, 1.5a for Reddit, 1.5b for X) and its sentinel file from the Step 5 table is in `research/_raw/`. The **kept line** names the kept sources in plain words ("Google results", "Reddit threads", "X posts") and the source that starts again, from those two checks on disk, never from memory of the run:
+
+- **At a stop** inside Steps 4, 4.7 or 4.8 (a check, a login wall, too many failed fetches, the owner pausing): after that stop's own message, add "<Kept sources> are saved and will be kept. When you resume, Pilcrino starts the <source> research again from the beginning." Nothing kept: add nothing. Autopilot: append the same two sentences to the park `detail`.
+- **At resume:** Step 2 item 4.
 
 #### Step 4.1, Create a dedicated tab
 
@@ -493,7 +504,7 @@ Run only if `modules.reddit_research` is on AND `brief.md` "Research sources ena
 
 Reddit has exactly one path: the Pilcrino browser. Step 4.7.4 passes Reddit's JS challenge once, then the tab `fetch()`es Reddit's `.json` URLs same-origin and `capture` writes the responses to disk. Never DOM-scrape Reddit, and never fall back to curl or Playwright.
 
-Same select-then-fetch pattern as SERP.
+Same select-then-fetch pattern as SERP. Before the first capture set `current_stage=reddit_fetch` (§Research stages and the kept line).
 
 #### Step 4.7.1, Capture Reddit search results (raw JSON)
 
@@ -607,7 +618,7 @@ Update checklist: tick Stage 1.5a items.
 
 Run only if `modules.x_research` is on AND `brief.md` "Research sources enabled" includes `x`. Skip otherwise (both conditions must hold).
 
-Same select-then-fetch pattern. **Requires X sign-in** in the Pilcrino browser; the §Browser sign-in gate already confirmed `x` is `signed_in`. If X shows a login wall mid-run, stop X research and report to the user (autopilot: park `captcha_or_login` with `x` in detail).
+Same select-then-fetch pattern. **Requires X sign-in** in the Pilcrino browser; the §Browser sign-in gate already confirmed `x` is `signed_in`. Before the first capture set `current_stage=x_fetch` (§Research stages and the kept line). If X shows a login wall mid-run, stop X research and report to the user with the kept line (autopilot: park `captcha_or_login` with `x` and the kept line in detail).
 
 #### Step 4.8.1, Capture X search results
 
