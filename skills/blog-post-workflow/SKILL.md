@@ -246,7 +246,7 @@ If `current_stage` hasn't advanced, resume treats the stage as incomplete and re
 
 Expected file-producing image filenames = every file-producing slot's `Suggested filename` in `images.md`: every entry whose `Type` is `remotion` or `ai-prompt` (codex-generated since v0.4.0). Only `Type: screenshot` slots never produce a file through the pipeline (the builder records them as `screenshot_pending` on every run, even after the owner saved the file) and are excluded from the comparison. Whether a `screenshot` slot is done is read from the disk, never from the builder's manifest: its file exists at `{assets_dir}/<slug>/<Suggested filename>`.
 
-**Research rows skip a finished source.** When `current_stage` is a research stage (`chrome_fetch` to `x_deep_fetch`) and that stage's source is already kept (§Research stages and the kept line, under Step 4), the source is not fetched again: continue with the next enabled source in order (Step 4.7 Reddit, Step 4.8 X, Step 4.85 competitors, then Step 5), each self-gating as usual.
+**Research rows skip a finished source.** When `current_stage` is a research stage (`chrome_fetch` to `x_deep_fetch`) and that stage's source is already kept (§Research stages and the kept line, under Step 4), the source is not fetched again: continue with the next enabled source in order (Step 4.7 Reddit, Step 4.8 X, Step 4.85 competitors, then Step 5), each self-gating as usual. Before the first navigation of a resumed Step 4.7 or 4.8, whether it was reached by this skip or by its own row, open a tab per Step 4.1 (the earlier tab is gone in a new session) and run `login_status` for that source alone (`sites: ["reddit"]` or `["x"]`), handling the result per §Browser. Steps 4.85 and 5 need no browser.
 
 4. Brief the user: "Resuming <slug>, next step is <description>." When resume lands in research (Steps 4 to 4.85) and at least one source is kept, say the kept line instead: "Resuming <slug>: <kept sources> kept from the earlier run, starting the <source> research again from the beginning." With nothing kept, the plain brief.
 
@@ -328,7 +328,7 @@ When intake is complete, continue to Step 4.
 
 ### Step 4, Browser SERP fetch (Stage 1a, main session, MCP)
 
-**Preflight:** run the sign-in gate in §Browser above (`login_status`). Any site not `signed_in` → stop (or park) per that section. Then set `current_stage=chrome_fetch` (below).
+**Preflight:** first set `current_stage=chrome_fetch` (below), so a stop at the sign-in gate resumes here and not at intake. Then run the sign-in gate in §Browser above (`login_status`). Any site not `signed_in` → stop (or park) per that section.
 
 #### Research stages and the kept line
 
