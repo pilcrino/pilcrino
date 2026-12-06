@@ -138,8 +138,8 @@ Copy-paste-ready prompt block for the writer's `mode=revise` invocation. The wri
 The editor requested revisions to draft-v<N>.md. Apply ONLY these issues
 (preserve everything else, including the strengths listed above):
 
-1. <issue 1 fix instruction>
-2. <issue 2 fix instruction>
+1. <issue 1 fix instruction, naming every line that makes the same claim>
+2. <issue 2 fix instruction, naming every line that makes the same claim>
 3. ...
 
 Do NOT remove [VERIFY:] / [EXTERNAL_LINK_NEEDED:] / [INTERNAL_LINK_NEEDED:] /

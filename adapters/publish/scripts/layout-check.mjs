@@ -147,6 +147,63 @@ export function pageProbe(selector, tolerance, ratioTolerance, types = {}) {
     else if (entry.overflow >= findings[outer].overflow - tolerance) findings[outer] = entry
   }
   const snippet = (el) => (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 80)
+  // `scrollWidth` also counts boxes that draw nothing. Starlight puts an empty,
+  // absolutely positioned `::after` on every heading anchor to pad its click
+  // area 0.5rem past each side: the link's scrollWidth grows by 8px and not a
+  // pixel is painted there. So an element whose scrollWidth says "wider" is a
+  // finding only when something visible really reaches past its padding box:
+  // a run of text or an element box (each cut at the nearest clipping
+  // ancestor inside the element, so screen-reader text clipped to 1px is not
+  // read at its full width), or, since a pseudo-element has no box the DOM can
+  // measure, any pseudo-element in the subtree that draws at all (text, an
+  // image, a background, a border, a shadow, an outline). That last test is
+  // deliberately broad: when in doubt the finding stays.
+  const drawsPseudo = (node, which) => {
+    const s = getComputedStyle(node, which)
+    if (s.display === 'none' || s.content === 'none' || s.content === 'normal' || s.visibility !== 'visible') return false
+    if (!/^(""|'')$/.test(s.content)) return true
+    if (s.backgroundImage !== 'none' || !/^(transparent|rgba\(.*,\s*0\))$/.test(s.backgroundColor)) return true
+    if (['Top', 'Right', 'Bottom', 'Left'].some((side) => s[`border${side}Style`] !== 'none' && parseFloat(s[`border${side}Width`]) > 0)) return true
+    if (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0) return true
+    return s.boxShadow !== 'none'
+  }
+  // The edge below mixes the box's on-screen position with its unscaled
+  // clientWidth, which agree only when nothing scales or rotates it. Under a
+  // transform, an individual scale or rotate, or zoom, this cannot measure in
+  // one coordinate system, so it keeps the finding (the old behaviour).
+  const transformed = (el) => {
+    for (let a = el; a; a = a.parentElement) {
+      const s = getComputedStyle(a)
+      if (s.transform !== 'none' || (s.scale && s.scale !== 'none') || (s.rotate && s.rotate !== 'none') || (s.zoom && s.zoom !== '1' && s.zoom !== 'normal')) return true
+    }
+    return Math.abs(el.getBoundingClientRect().width - el.offsetWidth) > 1
+  }
+  const paintsPast = (el, tol) => {
+    if (transformed(el)) return true
+    const edge = el.getBoundingClientRect().left + el.clientLeft + el.clientWidth
+    const cut = (node, right) => {
+      for (let a = node.parentElement; a && a !== el; a = a.parentElement) {
+        if (clips(a)) right = Math.min(right, a.getBoundingClientRect().right)
+      }
+      return right
+    }
+    const range = document.createRange()
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (!n.textContent.trim()) continue
+      range.selectNodeContents(n)
+      for (const rect of range.getClientRects()) {
+        if (rect.width > 0 && cut(n, rect.right) - edge > tol) return true
+      }
+    }
+    for (const d of el.querySelectorAll('*')) {
+      const s = getComputedStyle(d)
+      if (s.display === 'none' || s.display === 'contents' || s.position === 'fixed') continue
+      const rect = d.getBoundingClientRect()
+      if (rect.width > 0 && rect.height > 0 && cut(d, rect.right) - edge > tol) return true
+    }
+    return [el, ...el.querySelectorAll('*')].some((node) => drawsPseudo(node, '::before') || drawsPseudo(node, '::after'))
+  }
   for (const el of [scope, ...scope.querySelectorAll('*')]) {
     const style = getComputedStyle(el)
     if (style.display === 'none' || style.display === 'contents' || style.position === 'fixed') continue
@@ -159,8 +216,9 @@ export function pageProbe(selector, tolerance, ratioTolerance, types = {}) {
       const over = r.right - (cr.right - parseFloat(cs.borderRightWidth))
       if (over > tolerance) add(el, snippet(el), over)
     }
-    // Content wider than the box it is in, and nothing clipping it.
-    if (!clips(el) && el.scrollWidth - el.clientWidth > tolerance && el.clientWidth > 0) add(el, snippet(el), el.scrollWidth - el.clientWidth)
+    // Content wider than the box it is in, nothing clipping it, and something
+    // there that paints.
+    if (!clips(el) && el.scrollWidth - el.clientWidth > tolerance && el.clientWidth > 0 && paintsPast(el, tolerance)) add(el, snippet(el), el.scrollWidth - el.clientWidth)
   }
   const out = findings.map(({ node, ...f }) => ({ kind: 'overflow', ...f }))
   const px = (n) => Math.round(n)
