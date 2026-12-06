@@ -119,6 +119,15 @@ test('a long URL that will not break is a finding even though its paragraph fits
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
+test('a long URL inside a scaled box is still a finding: the paint check compares in one coordinate system', needsBrowser, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'layout-check-'))
+  try {
+    const css = '.s{transform:scale(.5);transform-origin:0 0;width:200px}.s p{width:200px;font-family:monospace;margin:0}'
+    const r = await checkLayout({ url: fixture(dir, 'scaled.html', page(css, `<div class="s"><p>${'x'.repeat(30)}</p></div>`)), widths: [1440] })
+    assert.ok(r.findings.some((f) => f.element === 'p'), JSON.stringify(r.findings))
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
 // Starlight's heading anchor, as it ships (style/anchor-links.css): the link
 // carries an empty, absolutely positioned ::after that pads its click area
 // 0.5rem past each side, plus screen-reader text clipped to 1px. It paints

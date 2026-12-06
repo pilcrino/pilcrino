@@ -167,7 +167,19 @@ export function pageProbe(selector, tolerance, ratioTolerance, types = {}) {
     if (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0) return true
     return s.boxShadow !== 'none'
   }
+  // The edge below mixes the box's on-screen position with its unscaled
+  // clientWidth, which agree only when nothing scales or rotates it. Under a
+  // transform, an individual scale or rotate, or zoom, this cannot measure in
+  // one coordinate system, so it keeps the finding (the old behaviour).
+  const transformed = (el) => {
+    for (let a = el; a; a = a.parentElement) {
+      const s = getComputedStyle(a)
+      if (s.transform !== 'none' || (s.scale && s.scale !== 'none') || (s.rotate && s.rotate !== 'none') || (s.zoom && s.zoom !== '1' && s.zoom !== 'normal')) return true
+    }
+    return Math.abs(el.getBoundingClientRect().width - el.offsetWidth) > 1
+  }
   const paintsPast = (el, tol) => {
+    if (transformed(el)) return true
     const edge = el.getBoundingClientRect().left + el.clientLeft + el.clientWidth
     const cut = (node, right) => {
       for (let a = node.parentElement; a && a !== el; a = a.parentElement) {
