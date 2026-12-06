@@ -792,6 +792,11 @@ Pilcrino is made by Slav and writes the posts on Slav's own blogs.
 
 ## Changelog
 
+### 0.64.1 - Layout check ignores invisible click pads; reviews name every line of a claim
+
+- The layout check no longer flags an element whose `scrollWidth` grows only because of something that paints nothing. Starlight puts an empty, absolutely positioned `::after` on every heading anchor (`.sl-anchor-link`) to widen its click area by 0.5rem on each side, so every heading on every Starlight post failed the check by 8px. A wider `scrollWidth` is now a finding only when text, an element box, or a pseudo-element that draws (text, image, background, border, shadow, outline) reaches past the box. A long URL that will not break is still caught. Checked against a live Starlight post: 22 findings before, none after.
+- The review skill: a finding about a claim cites every line that makes the same claim (body, headings, bullets, alt text, CTA, FAQ and its JSON-LD), and the writer instruction names all of them. The writer changes only the lines it is given, so a line left out kept the claim, and the next review spent a revise pass on it.
+
 ### 0.64.0 - Bing dropped as a search source
 
 - `research.serp` takes two values: `google` (Google in Pilcrino's own browser, the default when the key is absent) and `extension` (Google through the Pilcrino extension in your own browser, the recommended choice). The Bing search branch, its check detection and its tests are gone from both research skills and the browser server.

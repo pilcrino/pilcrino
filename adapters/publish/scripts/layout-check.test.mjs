@@ -119,6 +119,41 @@ test('a long URL that will not break is a finding even though its paragraph fits
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
+// Starlight's heading anchor, as it ships (style/anchor-links.css): the link
+// carries an empty, absolutely positioned ::after that pads its click area
+// 0.5rem past each side, plus screen-reader text clipped to 1px. It paints
+// nothing, yet it widens the link's scrollWidth by 8px. On 2026-11-04 it
+// failed every heading of a real Starlight post.
+const STARLIGHT_CSS = `.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border-width:0}
+.sl-heading-wrapper{--icon:0.8275em;font-size:30px}
+.sl-heading-wrapper>:first-child{display:inline;padding-inline-end:calc(var(--icon) + 0.25em)}
+.sl-anchor-link{position:relative;margin-inline-start:calc(-1 * var(--icon));display:inline-flex}
+.sl-anchor-link::after{content:'';position:absolute;inset:-0.25rem -0.5rem}
+.sl-anchor-icon>svg{display:inline;width:var(--icon)}`
+const anchorHeading = (id, text) => `<div class="sl-heading-wrapper"><h2 id="${id}">${text}</h2><a class="sl-anchor-link" href="#${id}"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24"><path d="M2 2h20v20H2z"/></svg></span><span class="sr-only">Section titled “${text}”</span></a></div>`
+
+test('an empty pseudo-element that widens scrollWidth but paints nothing is not a finding (Starlight heading anchors)', needsBrowser, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'layout-check-'))
+  try {
+    const r = await checkLayout({ url: fixture(dir, 'starlight.html', page(STARLIGHT_CSS, anchorHeading('faq', 'FAQ') + anchorHeading('long', 'A heading long enough to wrap onto a second line inside the text column of this post'))) })
+    assert.deepEqual(r.findings, [], JSON.stringify(r.findings))
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('a pseudo-element that paints past its box is still a finding: text, a background, a border', needsBrowser, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'layout-check-'))
+  try {
+    for (const after of [
+      `content:'${'x'.repeat(60)}';position:absolute;left:0;top:0;white-space:nowrap`,
+      `content:'';position:absolute;left:0;top:0;width:900px;height:4px;background:#c00`,
+      `content:'';position:absolute;left:0;top:0;width:900px;height:0;border-top:2px solid #000`,
+    ]) {
+      const r = await checkLayout({ url: fixture(dir, 'pseudo.html', page(`.deco{position:relative;display:block;width:200px}.deco::after{${after}}`, '<span class="deco">decorated</span>')), widths: [1440] })
+      assert.deepEqual(r.findings.map((f) => [f.width, f.element]), [[1440, 'span']], `${after}: ${JSON.stringify(r.findings)}`)
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
 test('the scope itself and an absolutely positioned image are measured too', needsBrowser, async () => {
   const dir = mkdtempSync(join(tmpdir(), 'layout-check-'))
   try {
