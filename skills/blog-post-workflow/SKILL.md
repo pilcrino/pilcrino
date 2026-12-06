@@ -732,11 +732,11 @@ X is aggressive on rate-limits, wait 5 seconds between navigates.
 Apply same failure handling. Update checklist: tick Stage 1.5b items.
 
 <!-- module: competitors -->
-### Step 4.85, Competitor profile freshness re-check (Stage 1.5c, mandatory when brief.md lists competitors, file-read only, no Chrome)
+### Step 4.85, Competitor profile freshness re-check (Stage 1.5c, mandatory when brief.md lists competitors; no Chrome except an interactive refresh of a stale profile)
 
 Run only if `modules.competitors` is on AND `brief.md` "Competitors to mention" has at least one row. Skip otherwise (empty table = no competitors = no check).
 
-**Why this stage exists:** competitor pricing and features come from the base branch's profiles (`references/competitor-profiles.md`). Stage 0 intake already validated each named competitor has a profile and that the profile is fresh. This stage is a **defense-in-depth re-check** that catches the case where a workflow was paused for >14 days between intake and Stage 1b, during which a profile aged past the freshness window. No Chrome and no `_raw/` artifacts: a `git fetch`, a snapshot and date arithmetic.
+**Why this stage exists:** competitor pricing and features come from the base branch's profiles (`references/competitor-profiles.md`). Stage 0 intake already validated each named competitor has a profile and that the profile is fresh. This stage is a **defense-in-depth re-check** that catches the case where a workflow was paused for >14 days between intake and Stage 1b, during which a profile aged past the freshness window. No Chrome and no `_raw/` artifacts: a `git fetch`, a snapshot and date arithmetic, except when an interactive run refreshes a stale profile (Step 4.85.1).
 
 The writer is forbidden from using `[VERIFY:]` for competitor pricing or features (`${CLAUDE_PLUGIN_ROOT}/standards/blog-craft.md` §"Competitor pricing and feature claims"). The freshness gate is what gives that rule teeth: no draft is written from a stale profile. An interactive run refreshes a stale profile itself before going on; it halts only when that refresh fails. The app refreshes profiles ahead of time, so an autopilot run rarely meets a stale one, and when it does it parks as below.
 
@@ -745,7 +745,7 @@ The writer is forbidden from using `[VERIFY:]` for competitor pricing or feature
 Always run this step from the top, including on a resume: a retry after a refresh lands here, and the snapshot is what makes the refresh visible.
 
 1. Run `competitor-profiles.mjs` in snapshot mode with `--out {drafts_dir}/<slug>/research/profiles` (`references/competitor-profiles.md`). A non-zero exit is a hard stop (reference rule 4).
-2. For each row in `brief.md` "Competitors to mention", find its profile in the JSON by comparing the row's identity path file name (last segment) with the file name (last segment) of the JSON `file`. Not listed → **HARD-HALT** per reference rule 1; `lastVerified` null or more than 14 days old → **HARD-HALT** per rule 2. Use the reference's message, set checklist `status: paused`.
+2. For each row in `brief.md` "Competitors to mention", find its profile in the JSON by comparing the row's identity path file name (last segment) with the file name (last segment) of the JSON `file`. Not listed → **HARD-HALT** per reference rule 1; `lastVerified` null or more than 14 days old: an interactive run refreshes it first, without asking (the paragraph below), and runs this step again from 1; **HARD-HALT** per rule 2 only when that refresh fails, and always in autopilot (park `competitor_profile_stale`). Use the reference's message, set checklist `status: paused`.
 
 Interactive runs refresh every stale profile first, without asking, exactly as intake does (editor persona Stage 0, "Stale fact sheets: refresh them first, without asking": research it now in this session in `update` mode, commit and push it to the base branch, then re-run this step), and speak to the owner of a "competitor fact sheet", not a profile. Only a refresh that fails, or a profile that is missing, halts, on the FIRST such failure, after the persona's offer. Autopilot is unchanged: it parks `competitor_profile_stale` (the app refreshes the profile and retries). The resume re-runs this step from the top.
 
