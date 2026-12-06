@@ -792,6 +792,11 @@ Pilcrino is made by Slav and writes the posts on Slav's own blogs.
 
 ## Changelog
 
+### 0.65.0 - A stopped research run says what it keeps
+
+- When research stops partway (a robot check, a login wall, too many failed pages, or you pause it), the stop message now says which sources are saved and which one starts again: "Google results and Reddit threads are saved and will be kept. When you resume, Pilcrino starts the X research again from the beginning." `resume <slug>` opens with the same facts: "Resuming <slug>: Google results and Reddit threads kept from the earlier run, starting the X research again from the beginning." Both are built from the checklist ticks and the files in `research/_raw/`, never from memory of the run. In the app the same sentences go into the parked post's detail.
+- Fix: Reddit and X research now record their own stage (`reddit_fetch`, `x_fetch`) and Google records `chrome_fetch`, so a resume after a stop in Reddit or X research goes back to that source. Before, nothing wrote those stages, and a resume went back to the Google search and fetched every source again. A resume whose recorded source is already complete moves on to the next one, opens a fresh tab and checks the sign-in for that source alone. A stop at the sign-in check before research now resumes at research instead of repeating the intake questions.
+
 ### 0.64.0 - Bing dropped as a search source
 
 - `research.serp` takes two values: `google` (Google in Pilcrino's own browser, the default when the key is absent) and `extension` (Google through the Pilcrino extension in your own browser, the recommended choice). The Bing search branch, its check detection and its tests are gone from both research skills and the browser server.
