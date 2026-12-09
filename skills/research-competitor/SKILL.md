@@ -109,7 +109,7 @@ mcp__plugin_pilcrino_pilcrino-browser__capture
 - **Login-walled pricing:** Note `pricing_status: login_required` and document only what is visible publicly.
 - **Currency:** a page may show prices in the visitor's local currency (the computer's locale). Prefer the page's structured data (`application/ld+json` offers carry `priceCurrency`) and record the currency the product sells in; note a local-currency display as such.
 - **Pricing toggles** (monthly/annual, by audience segment): Capture both states: they often show different tiers or limits. A `capture` script can flip the toggle itself (`el.click()`, then `await new Promise(r => setTimeout(r, 1000))`) before it returns the text; write each state to its own file (`pricing-monthly.json`, `pricing-annual.json`).
-- **404s or captcha blocks:** Log in the Sources section as "attempted but 404/blocked" rather than fabricating the data.
+- **404s or captcha blocks:** Log in the Sources section as "attempted but 404/blocked" rather than fabricating the data. In `update` mode a blocked or missing home or pricing page means the refresh failed: see Mode: update step 4.
 
 ## Step 4: Synthesize the profile
 
@@ -154,13 +154,14 @@ When refreshing an existing profile:
 1. Re-fetch the pricing page first — it's the most volatile.
 2. Scan nav for NEW labels not in the prior profile.
 3. Check the blog/changelog index for posts in the last 90 days.
-4. Update `Last verified` at the top of the profile to today's date.
-5. Add a `## Change Log` section at the bottom if meaningful facts changed:
+4. **Check the reads before Step 4 writes anything.** An update counts only when the home page and the pricing page (for a single-page site, the part holding pricing) were read with their content. When either was blocked (captcha, bot wall), answered 404, or came back without the content, the refresh failed: write nothing (the profile, its `methodology.md` row, `_summary.md` and its `Last verified` date stay exactly as they were), skip Steps 4 to 6 except the Step 5 cleanup, and say in one line which page failed and why ("Refresh of Harvest failed: the pricing page showed a captcha"). `blog-post-workflow` treats that line as a failed refresh. Autopilot keeps its own rule (`blocked`, `login_required`).
+5. Otherwise update `Last verified` at the top of the profile to today's date.
+6. Add a `## Change Log` section at the bottom if meaningful facts changed:
    ```markdown
    ## Change Log
    - YYYY-MM-DD: Pricing — Basic tier moved from $X to $Y. Custom Domains moved from Plus into Basic.
    ```
-6. Re-run break-even comparison rows in `_summary.md`, if it exists and pricing changed.
+7. Re-run break-even comparison rows in `_summary.md`, if it exists and pricing changed.
 
 ## What NOT to do
 - Do not hardcode expected URL paths — always discover from the nav

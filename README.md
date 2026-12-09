@@ -792,6 +792,11 @@ Pilcrino is made by Slav and writes the posts on Slav's own blogs.
 
 ## Changelog
 
+### 0.66.0 - Stale competitor fact sheets refresh themselves
+
+- A post run in the terminal that meets a competitor fact sheet older than 14 days refreshes it right away, without asking, then carries on. It stops and offers the old choices (research now, write without competitors, pause) only when that refresh fails, and says why. A competitor with no fact sheet at all is still asked about. Runs from the Pilcrino app are unchanged here: the app now refreshes fact sheets before they go stale.
+- `research-competitor` no longer stamps today's date on an update that could not read the home or pricing page (captcha, bot wall, 404). It writes nothing, keeps the old date and says which page failed, so a blocked read can never pass as a fresh fact sheet.
+
 ### 0.65.1 - Layout check ignores invisible click pads; reviews name every line of a claim
 
 - The layout check no longer flags an element whose `scrollWidth` grows only because of something that paints nothing. Starlight puts an empty, absolutely positioned `::after` on every heading anchor (`.sl-anchor-link`) to widen its click area by 0.5rem on each side, so every heading on every Starlight post failed the check by 8px. A wider `scrollWidth` is now a finding only when text, an element box, or a pseudo-element that draws (text, image, background, border, shadow, outline) reaches past the box. A long URL that will not break is still caught, and inside a scaled, rotated or zoomed box the old check applies unchanged. Checked against a live Starlight post: 22 findings before, none after.

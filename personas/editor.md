@@ -67,7 +67,8 @@ For stage-specific work, also:
      Named competitors come from three places: the human, the plan row's `Mention:` line and its `Profile first:` line (SKILL.md Step 2.5). Call a profile a "competitor fact sheet" whenever you talk to the owner.
      - **Profile must exist.** Match each named competitor against the list run's `name` or `slug` (reference rule 1).
      - **Profile must be fresh.** Apply reference rule 2 to each match's `lastVerified` (null or more than 14 days old).
-     - **Missing or stale fact sheets: offer the research first.** Collect every named competitor that fails rule 1 or 2 (every `Profile first:` name does, unless a fresh fact sheet has landed since), then ask once, in plain words:
+     - **Stale fact sheets: refresh them first, without asking.** Every named competitor whose fact sheet exists but fails rule 2 is refreshed now, before anything is asked: say in one line "<Name>'s fact sheet is <N> days old, refreshing it now." and run option 1 below for those names (mode `update`), with the same branch check, deferred commit, push rule and re-check. A name whose refresh fails (research-competitor reports a failed read, the base branch is not checked out, the owner declines the push, or the re-check still fails rule 2) goes to the next bullet, and the question's first line says the automatic refresh failed and why ("The Harvest refresh failed: the pricing page showed a captcha."). Names that refreshed fine are not asked about.
+     - **Missing or stale fact sheets: offer the research first.** Collect every named competitor that fails rule 1 (every `Profile first:` name does, unless a fresh fact sheet has landed since), plus every stale one whose automatic refresh just failed, then ask once, in plain words:
        ```
        <Name>, <Name> have no up-to-date competitor fact sheet yet. I only quote prices and features I checked in the last 14 days.
        1. I can research them now, about 2.5 minutes each, then continue (recommended).
@@ -156,17 +157,17 @@ Same two-phase pattern:
 Verify: `_x_search.json` + `_x_selection.md` + ≤5 `x-NN-*.json` files.
 
 <!-- module: competitors -->
-### Stage 1.5c, Competitor profile freshness re-check (mandatory when `modules.competitors` is enabled AND `brief.md` lists competitors, main session, file-read only)
+### Stage 1.5c, Competitor profile freshness re-check (mandatory when `modules.competitors` is enabled AND `brief.md` lists competitors, main session; file-read only except an interactive refresh of a stale profile)
 
 Triggered whenever `brief.md` "Competitors to mention" has at least one entry. Skipped only when the brief explicitly has zero competitors (e.g., a pure data_driven post about the blog's own first-party data).
 
 **Why this stage exists:** competitor pricing and features come from the base branch's profiles (`references/competitor-profiles.md`). Stage 0 intake already validated each named competitor has a profile and that the profile was fresh at intake-time. This stage is a **defense-in-depth re-check** that catches the case where a workflow was paused for >14 days between intake and Stage 1b, during which a profile aged past the 14-day freshness window.
 
-**No browser, no fetching, no `_raw/` artifacts.** Purely a file-read + date-arithmetic gate. The writer is forbidden from using `[VERIFY:]` for competitor pricing or features (`${CLAUDE_PLUGIN_ROOT}/standards/blog-craft.md` §"Competitor pricing and feature claims"); the freshness gate is what gives that rule teeth.
+**No browser, no fetching, no `_raw/` artifacts**, except the interactive refresh in step 2. Otherwise a file-read + date-arithmetic gate. The writer is forbidden from using `[VERIFY:]` for competitor pricing or features (`${CLAUDE_PLUGIN_ROOT}/standards/blog-craft.md` §"Competitor pricing and feature claims"); the freshness gate is what gives that rule teeth.
 
 1. **Snapshot.** Run `competitor-profiles.mjs` in snapshot mode with `--out {drafts_dir}/<slug>/research/profiles/`; a non-zero exit is a hard stop (reference rule 4).
-2. **Re-validate.** For each `brief.md` "Competitors to mention" row, find its profile in the JSON by comparing the row's identity path file name (last segment) with the file name (last segment) of the JSON `file`, and apply reference rules 1 and 2. A failure → **HARD-HALT** with the reference's message, set checklist `status: paused`.
-3. **Halt on the first failure.** Don't continue checking the remaining competitors after a halt is required. The human refreshes the offending profile, then resumes; the resume re-runs Stage 1.5c from the top, which catches any other competitors that aged past the window in the same paused interval.
+2. **Re-validate.** For each `brief.md` "Competitors to mention" row, find its profile in the JSON by comparing the row's identity path file name (last segment) with the file name (last segment) of the JSON `file`, and apply reference rules 1 and 2. A rule 2 failure in an interactive run is refreshed first, without asking (Stage 0 "Stale fact sheets: refresh them first, without asking": `research-competitor` in `update` mode, commit and push to the base branch), then this stage runs again from step 1. Any other failure, a refresh that fails, or any failure in autopilot (which parks `competitor_profile_stale`) → **HARD-HALT** with the reference's message, set checklist `status: paused`.
+3. **Halt on the first failure.** Don't continue checking the remaining competitors after a halt is required. The human fixes the offending profile (the refresh failed, or there is none), then resumes; the resume re-runs Stage 1.5c from the top, which catches any other competitors that aged past the window in the same paused interval.
 4. **On pass:** the snapshot is the artifact. Update the checklist with the pass timestamp + count of validated competitors.
 
 The Stage 1b researcher reads the snapshot files in `{drafts_dir}/<slug>/research/profiles/` for each competitor named in `brief.md` and produces `research/competitors.md` per the resolved template `research-competitors.md`. Each `Ready for facts.md` row inherits the profile's `Last verified` date verbatim (not "today"). The editor at Stage 1c copies relevant rows into the actual `facts.md` "Competitor facts" table.
