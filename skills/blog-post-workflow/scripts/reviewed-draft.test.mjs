@@ -126,27 +126,39 @@ test('the CLI works when the plugin folder is reached through a symlink', { skip
 const SKILL = readFileSync(fileURLToPath(new URL('../SKILL.md', import.meta.url)), 'utf8')
 const BEGIN = /reviewed-draft\.mjs" begin \{drafts_dir\}\/<slug> draft-v<N>\.md/
 
-test('the resume table re-reviews an edited draft or an unfinished review, before the verdict rows', () => {
+test('the resume table re-reviews an unfinished review or a draft that is not the text its verdict read, before the verdict rows', () => {
   const rows = SKILL.split('\n').filter((l) => l.startsWith('| `review` |'))
   assert.ok(rows.length >= 6, 'review rows of the resume table')
-  assert.match(rows[0], /`review\.md` missing/)
+  assert.match(rows[0], /`review\.md` missing, or present with no Verdict/)
   assert.match(rows[1], /reviewed-draft\.mjs" check .*`changed`/)
-  assert.match(rows[1], /request_revisions` or `reject`/)
+  assert.match(rows[1], /any verdict, `approve` included/)
   assert.match(rows[1], /Owner-edited draft/)
 })
 
-test('every review records the draft it reads before it starts, from the reviewer and from the length shortcut', () => {
+test('every review moves the earlier verdict aside and records the draft it reads before it starts', () => {
   const step111 = SKILL.slice(SKILL.indexOf('#### Step 11.1'), SKILL.indexOf('#### Step 11.2'))
   const step113 = SKILL.slice(SKILL.indexOf('#### Step 11.3'), SKILL.indexOf('### Step 12'))
-  assert.match(step111, BEGIN)
+  const MOVE = '`mv {drafts_dir}/<slug>/review.md {drafts_dir}/<slug>/review-earlier-v<N>-<K>.md`'
+  assert.ok(step111.includes(MOVE))
+  assert.ok(step111.indexOf(MOVE) < step111.search(BEGIN))
   assert.ok(step111.search(BEGIN) < step111.indexOf('spawn the reviewer subagent'))
   assert.match(step113, BEGIN)
   assert.ok(step113.search(BEGIN) < step113.indexOf('`Write` it to'))
   assert.doesNotMatch(SKILL, /reviewed-draft\.mjs" record/)
 })
 
-test('an owner-edited review moves the old verdict aside, skips the length shortcut and keeps every earlier review', () => {
+test('on return, a draft edited while the reviewer worked is reviewed again before any verdict is acted on', () => {
+  const step111 = SKILL.slice(SKILL.indexOf('#### Step 11.1'), SKILL.indexOf('#### Step 11.2'))
+  const verified = step111.indexOf('contains a Verdict')
+  assert.ok(verified > 0)
+  assert.ok(step111.indexOf('reviewed-draft.mjs" check', verified) > verified)
+  assert.match(step111.slice(verified), /approve included/)
+})
+
+test('the length shortcut never runs at the draft-v3 ceiling, so no edit or retry starts a fourth draft', () => {
+  const step111 = SKILL.slice(SKILL.indexOf('#### Step 11.1'), SKILL.indexOf('#### Step 11.2'))
+  assert.match(step111, /At iteration 3 \(the ceiling\) skip this check/)
   const entry = SKILL.slice(SKILL.indexOf('**Owner-edited draft.**'), SKILL.indexOf('1. Determine current iteration'))
-  assert.match(entry, /`mv \{drafts_dir\}\/<slug>\/review\.md \{drafts_dir\}\/<slug>\/review-v<N>-before-edit-<K>\.md`/)
   assert.match(entry, /skip item 2/)
+  assert.match(entry, /item 4 moves the old verdict aside/)
 })
