@@ -5,14 +5,16 @@
 //   node reviewed-draft.mjs record <post drafts dir> <draft file name>
 //   node reviewed-draft.mjs check  <post drafts dir> <draft file name>
 //
-// `record` runs when a review is dispatched (Step 11.1). `check` runs on
+// `record` runs once a review's verdict is written (Step 11.1 item 5, and the
+// length shortcut in Step 11.3 step 0), so an interrupted review never counts
+// as having read the owner's edit. `check` runs on
 // resume at a review that did not pass (Step 2): it prints `changed (<basis>)`
 // or `unchanged (<basis>)`. The basis is `hash` when a record exists, and
 // `mtime` for a review dispatched before this script existed: then the draft
 // counts as edited when it is newer than review.md.
 // Plain Node, no dependencies: the plugin ships no node_modules.
 import { createHash } from 'node:crypto'
-import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -67,4 +69,14 @@ function main(argv) {
   return 0
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) process.exitCode = main(process.argv.slice(2))
+// Compared as real paths: the plugin folder may be reached through a symlink,
+// and then argv[1] and this module's URL name the same file differently.
+function isMain() {
+  try {
+    return !!process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
+  } catch {
+    return false
+  }
+}
+
+if (isMain()) process.exitCode = main(process.argv.slice(2))

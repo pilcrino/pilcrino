@@ -930,12 +930,11 @@ Runs after Step 10 completes, or on resume when `draft-v<N>.md` exists and `revi
 
 #### Step 11.1, Dispatch review
 
-**Owner-edited draft.** When the resume table sends a run here because the owner edited a draft whose review did not pass (the usual case: an autopilot park `review_escalation`, the owner fixed `draft-v<N>.md` by hand, then Resume), first keep the old review: `cp {drafts_dir}/<slug>/review.md {drafts_dir}/<slug>/review-v<N>-before-edit.md`. Then run the steps below on that same `draft-v<N>.md`: the iteration stays N (no new draft file, no writer pass), and the stage log line in step 3 reads `Stage 3b review iteration <N> started on the owner's edit: <ts>`. Step 11.2 routes the new verdict as usual, so a draft that still does not pass at iteration 3 is escalated (parked) again, and a later Resume reviews it again only if the owner edits it again.
+**Owner-edited draft.** When the resume table sends a run here because the owner edited a draft whose review did not pass (the usual case: an autopilot park `review_escalation`, the owner fixed `draft-v<N>.md` by hand, then Resume), first keep the old review under the next free number K (1, 2, ...), so every earlier verdict survives repeated edits: `cp {drafts_dir}/<slug>/review.md {drafts_dir}/<slug>/review-v<N>-before-edit-<K>.md`. Then run the steps below on that same `draft-v<N>.md`, but skip item 2 (the length shortcut): the owner's edit always gets the reviewer, and the reviewer's own length check applies, so an edit never starts a writer pass past the draft-v3 ceiling on length alone. The iteration stays N (no new draft file), and the stage log line in step 3 reads `Stage 3b review iteration <N> started on the owner's edit: <ts>`. Step 11.2 routes the new verdict as usual: approve goes on to Step 12; `request_revisions` at iteration 3, or `reject`, is escalated (parked) again; `request_revisions` at iteration 1 or 2 continues with a normal revise pass. A later Resume reviews the draft again only if the owner edits it again.
 
 1. Determine current iteration: highest N in `{drafts_dir}/<slug>/draft-v<N>.md`. Iteration 1 = draft-v1, 2 = draft-v2, 3 = draft-v3.
 2. Pre-review length check (don't spend a reviewer cycle on a length-only failure): `wc -w` the body prose only (after frontmatter, intro through the end of the CTA, excluding the `## FAQ` block). If it is >+15% over the outline roll-up target, skip dispatching the reviewer subagent: instead, write a synthetic `review.md` yourself (Step 11.3 step 0 below), then continue through the normal Step 11.3 revise pass unchanged.
 3. Update checklist frontmatter: `current_stage=review`, `current_owner=blog-reviewer`, `last_updated=<now>`. Append stage log: `Stage 3b review iteration <iter> started: <ts>`.
-3a. Record which draft this review reads, so a resume can tell whether the owner edits it afterwards: `node "${CLAUDE_PLUGIN_ROOT}/skills/blog-post-workflow/scripts/reviewed-draft.mjs" record {drafts_dir}/<slug> draft-v<N>.md`.
 4. Spawn the reviewer subagent:
    ```
    Agent tool call:
@@ -948,7 +947,7 @@ Runs after Step 10 completes, or on resume when `draft-v<N>.md` exists and `revi
        """
    ```
    (The agent stub specifies its own operating contract, tool access, and output shape; the spawn payload is just parameters.)
-5. Wait for return, idle (§Hand-offs to subagents). Verify `{drafts_dir}/<slug>/review.md` exists and contains a Verdict.
+5. Wait for return, idle (§Hand-offs to subagents). Verify `{drafts_dir}/<slug>/review.md` exists and contains a Verdict. Then record which draft that verdict is about, so a resume can tell whether the owner edits it afterwards: `node "${CLAUDE_PLUGIN_ROOT}/skills/blog-post-workflow/scripts/reviewed-draft.mjs" record {drafts_dir}/<slug> draft-v<N>.md`. Record only here, after the verdict: a review interrupted before it wrote one must not count as having read the owner's edit.
 
 #### Step 11.2, Route on verdict
 
@@ -966,6 +965,7 @@ Read `{drafts_dir}/<slug>/review.md` §Verdict. Follow the routing rules from th
    - §9 "Instructions for writer": the trim-only instruction, verbatim and copy-paste-ready like any other §9 — state the target word count (the outline roll-up target ± tolerance) and which sections are over per the outline roll-up's per-section breakdown.
    - Header note, clearly marked: "**Synthetic length-gate review** — reviewer not dispatched (pre-review length check, Step 11.1 item 2)."
    - Every other section: `N/A` (no reviewer sweep ran).
+   Then record the draft this verdict is about, as Step 11.1 item 5 does: `node "${CLAUDE_PLUGIN_ROOT}/skills/blog-post-workflow/scripts/reviewed-draft.mjs" record {drafts_dir}/<slug> draft-v<N>.md`.
    Then proceed to step 1; steps 1–6 are identical whether `review.md` came from the reviewer subagent or from this synthetic path.
 1. Read `review.md` §9 "Instructions for writer" verbatim.
 2. Archive the current `review.md` as `{drafts_dir}/<slug>/review-v<N>.md` (the iteration's review, preserved for history):

@@ -1,9 +1,9 @@
 import { test, beforeEach, afterEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, writeFileSync, readFileSync, rmSync, utimesSync, existsSync } from 'node:fs'
+import { mkdtempSync, writeFileSync, readFileSync, rmSync, utimesSync, existsSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { record, check, STAMP } from './reviewed-draft.mjs'
 
@@ -86,4 +86,41 @@ test('the CLI prints changed or unchanged and exits 0; bad usage exits 2', () =>
   assert.equal(cli(['check', dir, 'missing.md']).status, 2)
   assert.equal(cli(['nope', dir, 'draft-v3.md']).status, 2)
   assert.ok(existsSync(join(dir, STAMP)))
+})
+
+test('the CLI works when the plugin folder is reached through a symlink', { skip: process.platform === 'win32' }, () => {
+  put('draft-v3.md', 'body')
+  const link = join(dir, 'plugin-link')
+  symlinkSync(dirname(SCRIPT), link)
+  const r = spawnSync(process.execPath, [join(link, 'reviewed-draft.mjs'), 'record', dir, 'draft-v3.md'], { encoding: 'utf8' })
+  assert.equal(r.status, 0)
+  assert.equal(r.stdout.trim(), 'recorded draft-v3.md')
+  assert.ok(existsSync(join(dir, STAMP)))
+})
+
+// The workflow, not this script, decides the routing. These pin the
+// instructions that make a resumed run use the script; without them an edited
+// draft re-parks on its old verdict.
+const SKILL = readFileSync(fileURLToPath(new URL('../SKILL.md', import.meta.url)), 'utf8')
+
+test('the resume table sends a review stage with an edited draft to one more review, before the verdict rows', () => {
+  const rows = SKILL.split('\n').filter((l) => l.startsWith('| `review` |'))
+  assert.ok(rows.length >= 5, 'review rows of the resume table')
+  assert.match(rows[0], /reviewed-draft\.mjs" check .*`changed`/)
+  assert.match(rows[0], /request_revisions` or `reject`/)
+  assert.match(rows[0], /Owner-edited draft/)
+})
+
+test('a review that has its verdict records the draft it read, from the reviewer and from the length shortcut', () => {
+  const step111 = SKILL.slice(SKILL.indexOf('#### Step 11.1'), SKILL.indexOf('#### Step 11.2'))
+  const step113 = SKILL.slice(SKILL.indexOf('#### Step 11.3'), SKILL.indexOf('### Step 12'))
+  for (const part of [step111, step113]) assert.match(part, /reviewed-draft\.mjs" record \{drafts_dir\}\/<slug> draft-v<N>\.md/)
+  // recorded only after the verdict is written, so an interrupted review does not use up the edit
+  assert.ok(step111.indexOf('reviewed-draft.mjs" record') > step111.indexOf('contains a Verdict'))
+})
+
+test('an owner-edited review skips the length shortcut and keeps every earlier review', () => {
+  const entry = SKILL.slice(SKILL.indexOf('**Owner-edited draft.**'), SKILL.indexOf('1. Determine current iteration'))
+  assert.match(entry, /skip item 2/)
+  assert.match(entry, /review-v<N>-before-edit-<K>\.md/)
 })
