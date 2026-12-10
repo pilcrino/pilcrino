@@ -5,7 +5,7 @@ import { mkdtempSync, writeFileSync, readFileSync, rmSync, utimesSync, existsSyn
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { record, check, STAMP } from './reviewed-draft.mjs'
+import { begin, check, STAMP } from './reviewed-draft.mjs'
 
 const SCRIPT = fileURLToPath(new URL('./reviewed-draft.mjs', import.meta.url))
 let dir
@@ -15,11 +15,13 @@ beforeEach(() => {
 })
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
-function put(name, text, secondsAgo) {
+// secondsFromNow: negative is the past. Reviews take minutes, so the tests
+// place files minutes apart rather than relying on the clock between calls.
+function put(name, text, secondsFromNow) {
   const f = join(dir, name)
   writeFileSync(f, text)
-  if (secondsAgo !== undefined) {
-    const t = new Date(Date.now() - secondsAgo * 1000)
+  if (secondsFromNow !== undefined) {
+    const t = new Date(Date.now() + secondsFromNow * 1000)
     utimesSync(f, t, t)
   }
 }
@@ -28,58 +30,78 @@ function cli(args) {
   return { status: r.status, out: r.stdout, err: r.stderr }
 }
 
-test('record writes the draft name and its hash next to the drafts', () => {
+test('begin writes the draft name, its hash and the start time next to the drafts', () => {
   put('draft-v3.md', 'body')
-  record(dir, 'draft-v3.md')
+  begin(dir, 'draft-v3.md')
   const s = JSON.parse(readFileSync(join(dir, STAMP), 'utf8'))
   assert.equal(s.draft, 'draft-v3.md')
   assert.match(s.sha256, /^[0-9a-f]{64}$/)
+  assert.ok(Math.abs(Date.parse(s.at) - Date.now()) < 5000)
 })
 
-test('unchanged when the draft still has the recorded hash, even if its time moved', () => {
-  put('draft-v3.md', 'body', 600)
-  record(dir, 'draft-v3.md')
+test('unchanged when the verdict came after the review began and the draft is the text it read', () => {
+  put('draft-v3.md', 'body', -600)
+  begin(dir, 'draft-v3.md')
   put('review.md', 'verdict', 300)
-  put('draft-v3.md', 'body', 0)
   assert.deepEqual(check(dir, 'draft-v3.md'), { changed: false, basis: 'hash' })
 })
 
 test('changed when the owner edited the draft after its review', () => {
   put('draft-v3.md', 'body')
-  record(dir, 'draft-v3.md')
-  put('draft-v3.md', 'body, fixed')
+  begin(dir, 'draft-v3.md')
+  put('review.md', 'verdict', 300)
+  put('draft-v3.md', 'body, fixed', 600)
   assert.deepEqual(check(dir, 'draft-v3.md'), { changed: true, basis: 'hash' })
+})
+
+test('changed when the owner saved an edit while the reviewer was working', () => {
+  put('draft-v3.md', 'body')
+  begin(dir, 'draft-v3.md')
+  put('draft-v3.md', 'body, fixed', 100)
+  put('review.md', 'verdict on the old text', 300)
+  assert.deepEqual(check(dir, 'draft-v3.md'), { changed: true, basis: 'hash' })
+})
+
+test('a review that began but wrote no verdict counts as unfinished, so the draft is reviewed again', () => {
+  put('review.md', 'old verdict', -600)
+  put('draft-v3.md', 'body')
+  begin(dir, 'draft-v3.md')
+  assert.deepEqual(check(dir, 'draft-v3.md'), { changed: true, basis: 'unfinished' })
+  rmSync(join(dir, 'review.md'))
+  assert.deepEqual(check(dir, 'draft-v3.md'), { changed: true, basis: 'unfinished' })
 })
 
 test('changed when the recorded review was of another draft', () => {
   put('draft-v2.md', 'old')
-  record(dir, 'draft-v2.md')
+  begin(dir, 'draft-v2.md')
+  put('review.md', 'verdict', 300)
   put('draft-v3.md', 'new')
   assert.deepEqual(check(dir, 'draft-v3.md'), { changed: true, basis: 'hash' })
 })
 
-test('a review recorded before this script existed falls back to file times', () => {
-  put('draft-v3.md', 'body', 600)
-  put('review.md', 'verdict', 300)
+test('a review from before this script existed falls back to file times', () => {
+  put('draft-v3.md', 'body', -600)
+  put('review.md', 'verdict', -300)
   assert.deepEqual(check(dir, 'draft-v3.md'), { changed: false, basis: 'mtime' })
   put('draft-v3.md', 'body, fixed', 0)
   assert.deepEqual(check(dir, 'draft-v3.md'), { changed: true, basis: 'mtime' })
 })
 
 test('a stamp that does not parse is treated as missing, not as a change', () => {
-  put('draft-v3.md', 'body', 600)
-  put('review.md', 'verdict', 300)
+  put('draft-v3.md', 'body', -600)
+  put('review.md', 'verdict', -300)
   put(STAMP, '{not json')
   assert.deepEqual(check(dir, 'draft-v3.md'), { changed: false, basis: 'mtime' })
 })
 
 test('the CLI prints changed or unchanged and exits 0; bad usage exits 2', () => {
-  put('draft-v3.md', 'body')
-  assert.equal(cli(['record', dir, 'draft-v3.md']).status, 0)
+  put('draft-v3.md', 'body', -600)
+  assert.equal(cli(['begin', dir, 'draft-v3.md']).status, 0)
+  put('review.md', 'verdict', 300)
   let r = cli(['check', dir, 'draft-v3.md'])
   assert.equal(r.status, 0)
   assert.equal(r.out.trim(), 'unchanged (hash)')
-  put('draft-v3.md', 'body, fixed')
+  put('draft-v3.md', 'body, fixed', 600)
   r = cli(['check', dir, 'draft-v3.md'])
   assert.equal(r.out.trim(), 'changed (hash)')
   assert.equal(cli(['check', dir]).status, 2)
@@ -92,9 +114,9 @@ test('the CLI works when the plugin folder is reached through a symlink', { skip
   put('draft-v3.md', 'body')
   const link = join(dir, 'plugin-link')
   symlinkSync(dirname(SCRIPT), link)
-  const r = spawnSync(process.execPath, [join(link, 'reviewed-draft.mjs'), 'record', dir, 'draft-v3.md'], { encoding: 'utf8' })
+  const r = spawnSync(process.execPath, [join(link, 'reviewed-draft.mjs'), 'begin', dir, 'draft-v3.md'], { encoding: 'utf8' })
   assert.equal(r.status, 0)
-  assert.equal(r.stdout.trim(), 'recorded draft-v3.md')
+  assert.equal(r.stdout.trim(), 'began draft-v3.md')
   assert.ok(existsSync(join(dir, STAMP)))
 })
 
@@ -102,25 +124,29 @@ test('the CLI works when the plugin folder is reached through a symlink', { skip
 // instructions that make a resumed run use the script; without them an edited
 // draft re-parks on its old verdict.
 const SKILL = readFileSync(fileURLToPath(new URL('../SKILL.md', import.meta.url)), 'utf8')
+const BEGIN = /reviewed-draft\.mjs" begin \{drafts_dir\}\/<slug> draft-v<N>\.md/
 
-test('the resume table sends a review stage with an edited draft to one more review, before the verdict rows', () => {
+test('the resume table re-reviews an edited draft or an unfinished review, before the verdict rows', () => {
   const rows = SKILL.split('\n').filter((l) => l.startsWith('| `review` |'))
-  assert.ok(rows.length >= 5, 'review rows of the resume table')
-  assert.match(rows[0], /reviewed-draft\.mjs" check .*`changed`/)
-  assert.match(rows[0], /request_revisions` or `reject`/)
-  assert.match(rows[0], /Owner-edited draft/)
+  assert.ok(rows.length >= 6, 'review rows of the resume table')
+  assert.match(rows[0], /`review\.md` missing/)
+  assert.match(rows[1], /reviewed-draft\.mjs" check .*`changed`/)
+  assert.match(rows[1], /request_revisions` or `reject`/)
+  assert.match(rows[1], /Owner-edited draft/)
 })
 
-test('a review that has its verdict records the draft it read, from the reviewer and from the length shortcut', () => {
+test('every review records the draft it reads before it starts, from the reviewer and from the length shortcut', () => {
   const step111 = SKILL.slice(SKILL.indexOf('#### Step 11.1'), SKILL.indexOf('#### Step 11.2'))
   const step113 = SKILL.slice(SKILL.indexOf('#### Step 11.3'), SKILL.indexOf('### Step 12'))
-  for (const part of [step111, step113]) assert.match(part, /reviewed-draft\.mjs" record \{drafts_dir\}\/<slug> draft-v<N>\.md/)
-  // recorded only after the verdict is written, so an interrupted review does not use up the edit
-  assert.ok(step111.indexOf('reviewed-draft.mjs" record') > step111.indexOf('contains a Verdict'))
+  assert.match(step111, BEGIN)
+  assert.ok(step111.search(BEGIN) < step111.indexOf('spawn the reviewer subagent'))
+  assert.match(step113, BEGIN)
+  assert.ok(step113.search(BEGIN) < step113.indexOf('`Write` it to'))
+  assert.doesNotMatch(SKILL, /reviewed-draft\.mjs" record/)
 })
 
-test('an owner-edited review skips the length shortcut and keeps every earlier review', () => {
+test('an owner-edited review moves the old verdict aside, skips the length shortcut and keeps every earlier review', () => {
   const entry = SKILL.slice(SKILL.indexOf('**Owner-edited draft.**'), SKILL.indexOf('1. Determine current iteration'))
+  assert.match(entry, /`mv \{drafts_dir\}\/<slug>\/review\.md \{drafts_dir\}\/<slug>\/review-v<N>-before-edit-<K>\.md`/)
   assert.match(entry, /skip item 2/)
-  assert.match(entry, /review-v<N>-before-edit-<K>\.md/)
 })
