@@ -335,7 +335,9 @@ The reviewer is deliberately independent of the writer. The editor's editorial r
   - <critical + major issues>
 
   Options:
-  A. Apply manual edits to draft-v3.md directly, then re-invoke Stage 3b once.
+  A. Apply manual edits to draft-v3.md directly, then re-invoke Stage 3b once
+     (SKILL.md Step 11.1 **Owner-edited draft**; in autopilot a Resume after
+     the edit does the same).
   B. Retry from outline (earlier gate, reassess structure).
   C. Pause the workflow and abandon this post.
 

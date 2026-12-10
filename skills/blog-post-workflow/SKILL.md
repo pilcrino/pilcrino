@@ -199,6 +199,8 @@ For `resume <slug>`:
 | `draft` | — | no `draft-v*.md` exists | Step 10 (Stage 3a draft) |
 | `draft` | — | latest `draft-v<N>.md` exists AND `review-v<N>.md` archive exists AND NO `draft-v<N+1>.md` (revise-spawn crashed between archive and writer-finish) | Step 11.3 (retry revise from step 2; `cp` archive is idempotent) |
 | `draft` | — | latest `draft-v<N>.md` exists, `review.md` missing OR a later `review-v<M>.md` archive exists with M < N (review.md is stale) | Step 11.1 (dispatch review on latest draft) |
+| `review` | — | `review.md` missing, or present with no Verdict (a review began, Step 11.1 item 4 moved the earlier verdict aside, and the reviewer did not finish) | Step 11.1 on the latest draft (from **Owner-edited draft** when a `review-earlier-v<N>-<K>.md` from an owner retry of this draft exists; the owner's edit, if any, is still unreviewed) |
+| `review` | — | `review.md` has any verdict, `approve` included, AND the latest draft is not the text that verdict is about: `node "${CLAUDE_PLUGIN_ROOT}/skills/blog-post-workflow/scripts/reviewed-draft.mjs" check {drafts_dir}/<slug> draft-v<N>.md` prints `changed` (the owner edited it after the review or while the reviewer worked, or the review that began never wrote its verdict). Checked before the verdict rows below | Step 11.1 on the same draft, from **Owner-edited draft** (one more review, no revise pass) |
 | `review` | — | `review.md` verdict = `approve` | Step 12 (Stage 3c humanize) |
 | `review` | — | `review.md` verdict = `request_revisions` AND iteration ≤ 2 | Step 11.3 (revise pass) |
 | `review` | — | `review.md` verdict = `request_revisions` AND iteration > 2 | Step 11.2 escalate-to-human branch |
@@ -929,10 +931,12 @@ Runs after Step 10 completes, or on resume when `draft-v<N>.md` exists and `revi
 
 #### Step 11.1, Dispatch review
 
+**Owner-edited draft.** When the resume table sends a run here because the owner edited a draft whose review did not pass (the usual case: an autopilot park `review_escalation`, the owner fixed `draft-v<N>.md` by hand, then Resume), run the steps below on that same `draft-v<N>.md` (item 4 moves the old verdict aside, so every earlier verdict survives repeated edits), but skip item 2 (the length shortcut): the owner's edit always gets the reviewer, and the reviewer's own length check applies, so an edit never starts a writer pass past the draft-v3 ceiling on length alone. The iteration stays N (no new draft file), and the stage log line in step 3 reads `Stage 3b review iteration <N> started on the owner's edit: <ts>`. Step 11.2 routes the new verdict as usual: approve goes on to Step 12; `request_revisions` at iteration 3, or `reject`, is escalated (parked) again; `request_revisions` at iteration 1 or 2 continues with a normal revise pass. A later Resume reviews the draft again only if the owner edits it again.
+
 1. Determine current iteration: highest N in `{drafts_dir}/<slug>/draft-v<N>.md`. Iteration 1 = draft-v1, 2 = draft-v2, 3 = draft-v3.
-2. Pre-review length check (don't spend a reviewer cycle on a length-only failure): `wc -w` the body prose only (after frontmatter, intro through the end of the CTA, excluding the `## FAQ` block). If it is >+15% over the outline roll-up target, skip dispatching the reviewer subagent: instead, write a synthetic `review.md` yourself (Step 11.3 step 0 below), then continue through the normal Step 11.3 revise pass unchanged.
+2. Pre-review length check (don't spend a reviewer cycle on a length-only failure): `wc -w` the body prose only (after frontmatter, intro through the end of the CTA, excluding the `## FAQ` block). If it is >+15% over the outline roll-up target, skip dispatching the reviewer subagent: instead, write a synthetic `review.md` yourself (Step 11.3 step 0 below), then continue through the normal Step 11.3 revise pass unchanged. At iteration 3 (the ceiling) skip this check: a synthetic verdict there would start a writer pass past draft-v3, so the reviewer runs and its own length check applies.
 3. Update checklist frontmatter: `current_stage=review`, `current_owner=blog-reviewer`, `last_updated=<now>`. Append stage log: `Stage 3b review iteration <iter> started: <ts>`.
-4. Spawn the reviewer subagent:
+4. If `review.md` exists, it is an earlier verdict (a previous iteration's, already archived by Step 11.3 step 2, or the one an owner edit answers): move it aside under the next free number K (1, 2, ...), `mv {drafts_dir}/<slug>/review.md {drafts_dir}/<slug>/review-earlier-v<N>-<K>.md`, so a reviewer that writes nothing leaves no stale verdict for item 5 or a resume to act on. Then record the draft text this review reads, just before it starts, so a resume can tell whether the owner edits it later (also an edit saved while the reviewer works) and whether this review ever wrote its verdict: `node "${CLAUDE_PLUGIN_ROOT}/skills/blog-post-workflow/scripts/reviewed-draft.mjs" begin {drafts_dir}/<slug> draft-v<N>.md`. Then spawn the reviewer subagent:
    ```
    Agent tool call:
      subagent_type: blog-reviewer
@@ -944,7 +948,7 @@ Runs after Step 10 completes, or on resume when `draft-v<N>.md` exists and `revi
        """
    ```
    (The agent stub specifies its own operating contract, tool access, and output shape; the spawn payload is just parameters.)
-5. Wait for return, idle (§Hand-offs to subagents). Verify `{drafts_dir}/<slug>/review.md` exists and contains a Verdict.
+5. Wait for return, idle (§Hand-offs to subagents). Verify `{drafts_dir}/<slug>/review.md` exists and contains a Verdict (item 4 moved any earlier verdict aside, so this one is this review's). Then, before acting on the verdict, approve included, run `node "${CLAUDE_PLUGIN_ROOT}/skills/blog-post-workflow/scripts/reviewed-draft.mjs" check {drafts_dir}/<slug> draft-v<N>.md`: `changed` means the owner saved an edit while the reviewer worked, so the verdict is about text that is no longer there; go back to item 1 from **Owner-edited draft** instead of routing it.
 
 #### Step 11.2, Route on verdict
 
@@ -957,7 +961,7 @@ Read `{drafts_dir}/<slug>/review.md` §Verdict. Follow the routing rules from th
 
 #### Step 11.3, Revise pass (only if routing said revise)
 
-0. **Only when arriving here via the Step 11.1 item 2 length shortcut** (the reviewer subagent was never dispatched this iteration): before doing anything else, fill the resolved template `review.md` yourself and `Write` it to `{drafts_dir}/<slug>/review.md`. This is the current iteration's review (it correctly overwrites any stale `review.md` left over from a prior iteration), so steps 1–2 below then operate on real, current-iteration content:
+0. **Only when arriving here via the Step 11.1 item 2 length shortcut** (the reviewer subagent was never dispatched this iteration): before doing anything else, record the draft text this verdict is about, as Step 11.1 item 4 does: `node "${CLAUDE_PLUGIN_ROOT}/skills/blog-post-workflow/scripts/reviewed-draft.mjs" begin {drafts_dir}/<slug> draft-v<N>.md`. Then fill the resolved template `review.md` yourself and `Write` it to `{drafts_dir}/<slug>/review.md`. This is the current iteration's review (it correctly overwrites any stale `review.md` left over from a prior iteration), so steps 1–2 below then operate on real, current-iteration content:
    - Verdict: `request_revisions`.
    - §9 "Instructions for writer": the trim-only instruction, verbatim and copy-paste-ready like any other §9 — state the target word count (the outline roll-up target ± tolerance) and which sections are over per the outline roll-up's per-section breakdown.
    - Header note, clearly marked: "**Synthetic length-gate review** — reviewer not dispatched (pre-review length check, Step 11.1 item 2)."
@@ -1478,7 +1482,7 @@ its current valid stage state, and exits 0. Parked slugs stay resumable via
 
 | Interactive behavior | Autopilot policy |
 |---|---|
-| Step 11: >2 revise passes or reviewer `reject` → escalation prompt | Park `review_escalation`; attach the review verdict in detail |
+| Step 11: >2 revise passes or reviewer `reject` → escalation prompt | Park `review_escalation`; detail: the review verdict and its main issues, ending with `Edit draft-v<N>.md to fix them, then Resume: the edited draft gets one more review.` (Resume without an edit parks again; the resume table's owner-edited row is what moves it on) |
 | Step 13.5 step 6: a required image file is missing (the featured slot's always; any slot's when `publish.site_live: true`) → pause | Park `featured_screenshot_required`, detail naming the image and its path |
 | Step 4.85: competitor profile missing / >14d stale → HARD-HALT prompt | Park `competitor_profile_stale` |
 | >50% research fetches fail → retry/partial/abandon prompt | Proceed-partial and note it in facts.md, UNLESS the SERP capture itself failed → park `research_fetch_failure` |
