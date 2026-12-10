@@ -199,6 +199,7 @@ For `resume <slug>`:
 | `draft` | — | no `draft-v*.md` exists | Step 10 (Stage 3a draft) |
 | `draft` | — | latest `draft-v<N>.md` exists AND `review-v<N>.md` archive exists AND NO `draft-v<N+1>.md` (revise-spawn crashed between archive and writer-finish) | Step 11.3 (retry revise from step 2; `cp` archive is idempotent) |
 | `draft` | — | latest `draft-v<N>.md` exists, `review.md` missing OR a later `review-v<M>.md` archive exists with M < N (review.md is stale) | Step 11.1 (dispatch review on latest draft) |
+| `review` | — | `review.md` verdict = `request_revisions` or `reject` AND the owner edited the latest draft after that review: `node "${CLAUDE_PLUGIN_ROOT}/skills/blog-post-workflow/scripts/reviewed-draft.mjs" check {drafts_dir}/<slug> draft-v<N>.md` prints `changed`. Checked before the three verdict rows below | Step 11.1 on the same draft, from **Owner-edited draft** (one more review, no revise pass) |
 | `review` | — | `review.md` verdict = `approve` | Step 12 (Stage 3c humanize) |
 | `review` | — | `review.md` verdict = `request_revisions` AND iteration ≤ 2 | Step 11.3 (revise pass) |
 | `review` | — | `review.md` verdict = `request_revisions` AND iteration > 2 | Step 11.2 escalate-to-human branch |
@@ -929,9 +930,12 @@ Runs after Step 10 completes, or on resume when `draft-v<N>.md` exists and `revi
 
 #### Step 11.1, Dispatch review
 
+**Owner-edited draft.** When the resume table sends a run here because the owner edited a draft whose review did not pass (the usual case: an autopilot park `review_escalation`, the owner fixed `draft-v<N>.md` by hand, then Resume), first keep the old review: `cp {drafts_dir}/<slug>/review.md {drafts_dir}/<slug>/review-v<N>-before-edit.md`. Then run the steps below on that same `draft-v<N>.md`: the iteration stays N (no new draft file, no writer pass), and the stage log line in step 3 reads `Stage 3b review iteration <N> started on the owner's edit: <ts>`. Step 11.2 routes the new verdict as usual, so a draft that still does not pass at iteration 3 is escalated (parked) again, and a later Resume reviews it again only if the owner edits it again.
+
 1. Determine current iteration: highest N in `{drafts_dir}/<slug>/draft-v<N>.md`. Iteration 1 = draft-v1, 2 = draft-v2, 3 = draft-v3.
 2. Pre-review length check (don't spend a reviewer cycle on a length-only failure): `wc -w` the body prose only (after frontmatter, intro through the end of the CTA, excluding the `## FAQ` block). If it is >+15% over the outline roll-up target, skip dispatching the reviewer subagent: instead, write a synthetic `review.md` yourself (Step 11.3 step 0 below), then continue through the normal Step 11.3 revise pass unchanged.
 3. Update checklist frontmatter: `current_stage=review`, `current_owner=blog-reviewer`, `last_updated=<now>`. Append stage log: `Stage 3b review iteration <iter> started: <ts>`.
+3a. Record which draft this review reads, so a resume can tell whether the owner edits it afterwards: `node "${CLAUDE_PLUGIN_ROOT}/skills/blog-post-workflow/scripts/reviewed-draft.mjs" record {drafts_dir}/<slug> draft-v<N>.md`.
 4. Spawn the reviewer subagent:
    ```
    Agent tool call:
@@ -1478,7 +1482,7 @@ its current valid stage state, and exits 0. Parked slugs stay resumable via
 
 | Interactive behavior | Autopilot policy |
 |---|---|
-| Step 11: >2 revise passes or reviewer `reject` → escalation prompt | Park `review_escalation`; attach the review verdict in detail |
+| Step 11: >2 revise passes or reviewer `reject` → escalation prompt | Park `review_escalation`; detail: the review verdict and its main issues, ending with `Edit draft-v<N>.md to fix them, then Resume: the edited draft gets one more review.` (Resume without an edit parks again; the resume table's owner-edited row is what moves it on) |
 | Step 13.5 step 6: a required image file is missing (the featured slot's always; any slot's when `publish.site_live: true`) → pause | Park `featured_screenshot_required`, detail naming the image and its path |
 | Step 4.85: competitor profile missing / >14d stale → HARD-HALT prompt | Park `competitor_profile_stale` |
 | >50% research fetches fail → retry/partial/abandon prompt | Proceed-partial and note it in facts.md, UNLESS the SERP capture itself failed → park `research_fetch_failure` |

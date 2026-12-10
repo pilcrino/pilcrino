@@ -792,6 +792,12 @@ Pilcrino is made by Slav and writes the posts on Slav's own blogs.
 
 ## Changelog
 
+### 0.66.1 - A post parked after its third review moves on once you edit the draft
+
+- A post whose third review still asked for changes parks as `review_escalation`, and the park told you to fix the draft and resume. Resume only re-read the saved verdict and parked again, so no edit could ever move the post on.
+- Each review now records which draft it read (`scripts/reviewed-draft.mjs`, a hash in `.reviewed-draft.json` beside the drafts). On resume after a review that did not pass, a draft that changed since then gets one more review instead of a park. If that review approves, the post goes on to the final polish; if not, it parks again with the new findings. A Resume with no edit still parks.
+- A post parked before this release has no record, so the draft counts as edited when it is newer than `review.md`.
+
 ### 0.66.0 - Stale competitor fact sheets refresh themselves
 
 - A post run in the terminal that meets a competitor fact sheet older than 14 days refreshes it right away, without asking, then carries on. It stops and offers the old choices (research now, write without competitors, pause) only when that refresh fails, and says why. A competitor with no fact sheet at all is still asked about. Runs from the Pilcrino app are unchanged here: the app now refreshes fact sheets before they go stale.
