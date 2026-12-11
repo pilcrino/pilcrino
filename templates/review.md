@@ -156,3 +156,11 @@ If verdict = `approve` or `reject`: leave this section as `N/A`.
 Anything the checklist didn't capture, tone drift the editor should watch for, an unexpectedly strong angle that could be leaned into harder, a concern that doesn't fit a table row.
 
 `<free text or "None">`
+
+## 11. Profile corrections
+
+Profile lines this review found wrong, with evidence. A wrong profile line comes back in every later post, so the owner fixes it at the source. `None` when there is nothing.
+
+| Profile file:line | What it says | What is true | Evidence |
+|---|---|---|---|
+| `<{profile_dir}/product.md:N>` | `<the wrong statement>` | `<the correct statement>` | `<facts.md row, or file:line the review read>` |

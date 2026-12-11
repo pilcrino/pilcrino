@@ -952,7 +952,7 @@ Runs after Step 10 completes, or on resume when `draft-v<N>.md` exists and `revi
 
 #### Step 11.2, Route on verdict
 
-Read `{drafts_dir}/<slug>/review.md` §Verdict. Follow the routing rules from the editor persona's §Stage 3b verdict routing:
+Read `{drafts_dir}/<slug>/review.md` §Verdict, and §11 Profile corrections (absent in a review written from an older template; treat that as `None`). Before routing, append each §11 row that the checklist Notes do not already hold to a `Profile corrections:` list in the checklist Notes, one line each: `<profile file>:<line>: <what is true> (evidence: <evidence>)`. The next review moves `review.md` aside, so the checklist is where these survive; the park detail and the pull request carry them to the owner (§Park policy, and the PR body in the publish adapter). Then follow the routing rules from the editor persona's §Stage 3b verdict routing:
 
 - **`approve`** → tick Stage 3b; `current_owner=blog-post-workflow`; continue to Step 12 (Stage 3c humanize).
 - **`request_revisions` AND iteration ≤ 2** → go to Step 11.3 (revise pass).
@@ -1482,7 +1482,7 @@ its current valid stage state, and exits 0. Parked slugs stay resumable via
 
 | Interactive behavior | Autopilot policy |
 |---|---|
-| Step 11: >2 revise passes or reviewer `reject` → escalation prompt | Park `review_escalation`; detail: the review verdict and its main issues, ending with `Edit draft-v<N>.md to fix them, then Resume: the edited draft gets one more review.` (Resume without an edit parks again; the resume table's owner-edited row is what moves it on) |
+| Step 11: >2 revise passes or reviewer `reject` → escalation prompt | Park `review_escalation`; detail: the review verdict and its main issues, then, when the checklist Notes hold `Profile corrections:`, one sentence per correction (`Also fix <profile file> line <N>: <what is true>.`), ending with `Edit draft-v<N>.md to fix them, then Resume: the edited draft gets one more review.` (Resume without an edit parks again; the resume table's owner-edited row is what moves it on) |
 | Step 13.5 step 6: a required image file is missing (the featured slot's always; any slot's when `publish.site_live: true`) → pause | Park `featured_screenshot_required`, detail naming the image and its path |
 | Step 4.85: competitor profile missing / >14d stale → HARD-HALT prompt | Park `competitor_profile_stale` |
 | >50% research fetches fail → retry/partial/abandon prompt | Proceed-partial and note it in facts.md, UNLESS the SERP capture itself failed → park `research_fetch_failure` |

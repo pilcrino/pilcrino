@@ -333,6 +333,9 @@ The reviewer is deliberately independent of the writer. The editor's editorial r
   Per the Phase 3 ceiling (max 2 revise iterations, v3 is the last), the writer
   can't try again. Top surviving issues (from {drafts_dir}/<slug>/review.md §7):
   - <critical + major issues>
+  <only when the checklist Notes hold Profile corrections:>
+  Also fix in your blog profile (later posts read it):
+  - <profile file> line <N>: <what is true>
 
   Options:
   A. Apply manual edits to draft-v3.md directly, then re-invoke Stage 3b once
