@@ -792,6 +792,11 @@ Pilcrino is made by Slav and writes the posts on Slav's own blogs.
 
 ## Changelog
 
+### 0.67.0 - A review checks the wording it prescribes, and reports wrong profile lines
+
+- A review that asks for a change often supplies the replacement text. That text was not checked: a review of a Best Buy post prescribed a line promising ongoing checks on Amazon links, which the product never runs, the owner applied it by hand, and the next review failed the post for it. Every fact, number or product capability in prescribed wording now passes the same checks as the draft's own claims, each part of a compound claim on its own, with its source cited. A replacement may narrow or remove a claim, never widen one; a claim the review cannot check is deleted, not restated.
+- When a review finds a claim wrong and the blog profile says the same wrong thing, it records the profile line, the wrong statement, what is true and the evidence in a new section, §11 Profile corrections (a blog with its own older review template gets the section appended). The workflow saves them to the checklist Notes from every verdict before it is moved aside or acted on, resumes included, and shows the owner each one the profile still gets wrong, judged claim by claim: in the `review_escalation` park detail, the escalation and reject messages, the pull request body ("Fix in your blog profile") and a new §8b of the action items. Fixing only the draft left the profile wrong for every later post. A profile line under correction (this review's or an earlier one's), or an unverified or rejected facts row, never supports prescribed wording.
+
 ### 0.66.1 - A post parked after its third review moves on once you edit the draft
 
 - A post whose third review still asked for changes parks as `review_escalation`, and the park told you to fix the draft and resume. Resume only re-read the saved verdict and parked again, so no edit could ever move the post on.

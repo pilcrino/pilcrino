@@ -115,6 +115,12 @@ If the outline planned none: "None."
 - [ ] Check mobile rendering at a narrow viewport
 - [ ] If the publish adapter's frontmatter template emits a JSON-LD FAQ schema: validate at `https://search.google.com/test/rich-results?url=https%3A%2F%2F<blog-url>%2Fblog%2F<slug>%2F`
 
+## 8b. Blog profile corrections (for later posts, not needed to publish this one)
+
+Profile lines a review found wrong and that are still wrong. Every later post reads the profile, so fix them there.
+
+- `<profile file>` line `<N>`: `<what is true>` (evidence: `<evidence>`) (or "None.")
+
 ## 9. Trigger Phase 5 repurpose (when ready)
 
 After the post is live, run the standalone repurpose skill for X thread / X short / LinkedIn / newsletter:

@@ -333,6 +333,9 @@ The reviewer is deliberately independent of the writer. The editor's editorial r
   Per the Phase 3 ceiling (max 2 revise iterations, v3 is the last), the writer
   can't try again. Top surviving issues (from {drafts_dir}/<slug>/review.md §7):
   - <critical + major issues>
+  <only when there are outstanding profile corrections (SKILL.md Step 11.2):>
+  Also fix in your blog profile (later posts read it):
+  - <profile file> line <N>: <what is true>
 
   Options:
   A. Apply manual edits to draft-v3.md directly, then re-invoke Stage 3b once
@@ -344,7 +347,7 @@ The reviewer is deliberately independent of the writer. The editor's editorial r
   Which?
   ```
   Wait for the human's choice. Update checklist accordingly.
-- **`reject`**, do NOT dispatch a revise pass. Structural rejection means the writer is unlikely to recover in one more pass. Present the reject reason to the human; ask whether to retry from outline, manually edit, or abandon.
+- **`reject`**, do NOT dispatch a revise pass. Structural rejection means the writer is unlikely to recover in one more pass. Present the reject reason to the human, and the outstanding profile corrections (SKILL.md Step 11.2) as "Also fix in your blog profile (later posts read it):" lines, so they reach the owner even if the post is abandoned; ask whether to retry from outline, manually edit, or abandon.
 
 #### Stage 3b revise-loop invariants
 
