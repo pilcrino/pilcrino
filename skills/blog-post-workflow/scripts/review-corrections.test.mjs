@@ -29,9 +29,11 @@ test('the review template has a profile corrections section', () => {
 test('corrections are saved from every verdict before it is moved aside or acted on', () => {
   const s = read('skills/blog-post-workflow/SKILL.md')
   const step = s.slice(s.indexOf('#### Step 11.2, Route on verdict'), s.indexOf('#### Step 11.3'))
-  assert.ok(step.indexOf('First **save profile corrections**') < step.indexOf('Routing:'))
+  const save = step.indexOf('First **save profile corrections**')
+  assert.ok(save >= 0, 'Step 11.2 saves corrections')
+  assert.ok(save < step.indexOf('Routing:'))
   assert.match(step, /older template may have none; treat that as `None`/)
-  assert.match(step, /same profile file and the same wrong statement is already there/)
+  assert.match(step, /same profile file, the same wrong statement and the same correction is already there/)
   assert.match(step, /says "<what it says>"; true: <what is true>/)
   // Step 11.1 item 4 saves before the mv
   const item4 = s.split('\n').find((l) => l.startsWith('4. If `review.md` exists, it is an earlier verdict'))
@@ -48,6 +50,16 @@ test('only corrections still wrong in the profile are shown, at their current li
   const step = s.slice(s.indexOf('**Outstanding profile corrections.**'))
   assert.match(step.split('\n')[0], /re-read each profile file first/)
   assert.match(step.split('\n')[0], /mark its Notes line `\(fixed\)` and leave it out/)
+  assert.match(step.split('\n')[0], /<what is true> \(evidence: <evidence>\)/)
+  assert.match(read('adapters/publish/astro-git-pr.md'), /line <N>: <what is true> \(evidence: <evidence>\)>/)
+  assert.match(read('skills/blog-post-workflow/SKILL.md'), /resolved template has no §8b .*append the §8b section .*never edit the blog's template/)
+})
+
+test('a later review treats corrections from earlier reviews as wrong', () => {
+  const r = read('skills/review-blog-post/SKILL.md')
+  const step2 = r.slice(r.indexOf('### Step 2, Read everything'), r.indexOf('### Step 3'))
+  assert.match(step2, /`Profile corrections:` list in `\{drafts_dir\}\/<slug>\/checklist\.md` Notes/)
+  assert.match(r, /the checklist's `Profile corrections:` list holds, or a `facts\.md` row that copies one, never supports a replacement/)
 })
 
 test('the escalation park, the escalation message and the PR body carry the corrections', () => {
@@ -78,5 +90,5 @@ test('a blog template without §11 still gets it, and disputed sources support n
   assert.match(r, /resolved template has no §11 .*append the §11 section .*never edit the blog's template/)
   assert.match(r, /A source the review has evidence against is no source/)
   assert.match(r, /`needs_verification` or listed under Rejected/)
-  assert.doesNotMatch(r, /treat the feature as available or imminent/)
+  assert.match(r, /treat the feature as available or imminent, not missing/)
 })

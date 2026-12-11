@@ -119,7 +119,7 @@ If the outline planned none: "None."
 
 Profile lines a review found wrong and that are still wrong. Every later post reads the profile, so fix them there.
 
-- `<profile file>` line `<N>`: `<what is true>` (or "None.")
+- `<profile file>` line `<N>`: `<what is true>` (evidence: `<evidence>`) (or "None.")
 
 ## 9. Trigger Phase 5 repurpose (when ready)
 
