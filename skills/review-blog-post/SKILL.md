@@ -62,7 +62,7 @@ No MCP. No Chrome. No curl.
 
 ### Step 2, Read everything into working memory
 
-Read the draft, outline, facts, brief, standards docs, profile docs, and the review template. Note `author_voice` from `brief.md`, subsequent checks depend on it. Also read the `Profile corrections:` list in `{drafts_dir}/<slug>/checklist.md` Notes when it exists: profile statements an earlier review of this post found wrong, with the evidence. Treat each as wrong in every check of this review, whether or not it is still in the profile or the draft.
+Read the draft, outline, facts, brief, standards docs, profile docs, and the review template. Note `author_voice` from `brief.md`, subsequent checks depend on it. Also read the `Profile corrections:` list in `{drafts_dir}/<slug>/checklist.md` Notes when it exists: profile statements an earlier review of this post found wrong, with the evidence. Treat each as wrong in every check of this review, whether or not it is still in the profile or the draft, unless newer evidence that does not come from that profile line or a copy of it shows the claim is now true (for example, the brief or `facts.md` records that the feature shipped); then the claim may stand, and §10 says which correction the newer evidence supersedes and why.
 
 ### Step 3, Objective checks (§ numbers map to `review.md` sections)
 

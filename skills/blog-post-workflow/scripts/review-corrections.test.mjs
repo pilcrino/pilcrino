@@ -48,7 +48,9 @@ test('corrections are saved from every verdict before it is moved aside or acted
 test('only corrections still wrong in the profile are shown, at their current line', () => {
   const s = read('skills/blog-post-workflow/SKILL.md')
   const step = s.slice(s.indexOf('**Outstanding profile corrections.**'))
-  assert.match(step.split('\n')[0], /re-read each profile file first/)
+  assert.match(step.split('\n')[0], /re-read each profile file first and judge each correction on its own/)
+  assert.match(step.split('\n')[0], /a changed sentence is not by itself a fix/)
+  assert.doesNotMatch(step.split('\n')[0], /A wrong statement no longer in the file was fixed/)
   assert.match(step.split('\n')[0], /mark its Notes line `\(fixed\)` and leave it out/)
   assert.match(step.split('\n')[0], /<what is true> \(evidence: <evidence>\)/)
   assert.match(read('adapters/publish/astro-git-pr.md'), /line <N>: <what is true> \(evidence: <evidence>\)>/)
@@ -59,6 +61,7 @@ test('a later review treats corrections from earlier reviews as wrong', () => {
   const r = read('skills/review-blog-post/SKILL.md')
   const step2 = r.slice(r.indexOf('### Step 2, Read everything'), r.indexOf('### Step 3'))
   assert.match(step2, /`Profile corrections:` list in `\{drafts_dir\}\/<slug>\/checklist\.md` Notes/)
+  assert.match(step2, /unless newer evidence that does not come from that profile line or a copy of it shows the claim is now true/)
   assert.match(r, /the checklist's `Profile corrections:` list holds, or a `facts\.md` row that copies one, never supports a replacement/)
 })
 
