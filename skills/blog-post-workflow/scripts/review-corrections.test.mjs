@@ -26,13 +26,28 @@ test('the review template has a profile corrections section', () => {
   assert.match(read('skills/review-blog-post/SKILL.md'), /\*\*§11 profile corrections\.\*\*/)
 })
 
-test('routing saves corrections to the checklist before acting on the verdict', () => {
+test('corrections are saved from every verdict before it is moved aside or acted on', () => {
   const s = read('skills/blog-post-workflow/SKILL.md')
   const step = s.slice(s.indexOf('#### Step 11.2, Route on verdict'), s.indexOf('#### Step 11.3'))
-  const save = step.indexOf('`Profile corrections:` list in the checklist Notes')
-  const route = step.indexOf('Then follow the routing rules')
-  assert.ok(save > 0 && route > save, 'corrections are saved before routing')
-  assert.match(step, /older template; treat that as `None`/)
+  assert.ok(step.indexOf('First **save profile corrections**') < step.indexOf('Routing:'))
+  assert.match(step, /older template may have none; treat that as `None`/)
+  assert.match(step, /same profile file and the same wrong statement is already there/)
+  assert.match(step, /says "<what it says>"; true: <what is true>/)
+  // Step 11.1 item 4 saves before the mv
+  const item4 = s.split('\n').find((l) => l.startsWith('4. If `review.md` exists, it is an earlier verdict'))
+  assert.ok(item4.indexOf('**save profile corrections**') >= 0)
+  assert.ok(item4.indexOf('**save profile corrections**') < item4.indexOf('mv {drafts_dir}'))
+  // every resume row that routes on an existing verdict saves first
+  const rows = s.split('\n').filter((l) => /^\| `review` \| — \| `review\.md` verdict = /.test(l))
+  assert.equal(rows.length, 4)
+  for (const r of rows) assert.match(r, /\| Save profile corrections \(Step 11\.2\), then Step/)
+})
+
+test('only corrections still wrong in the profile are shown, at their current line', () => {
+  const s = read('skills/blog-post-workflow/SKILL.md')
+  const step = s.slice(s.indexOf('**Outstanding profile corrections.**'))
+  assert.match(step.split('\n')[0], /re-read each profile file first/)
+  assert.match(step.split('\n')[0], /mark its Notes line `\(fixed\)` and leave it out/)
 })
 
 test('the escalation park, the escalation message and the PR body carry the corrections', () => {
@@ -42,4 +57,26 @@ test('the escalation park, the escalation message and the PR body carry the corr
   assert.ok(row.indexOf('Also fix') < row.indexOf('then Resume: the edited draft gets one more review'))
   assert.match(read('personas/editor.md'), /Also fix in your blog profile \(later posts read it\):/)
   assert.match(read('adapters/publish/astro-git-pr.md'), /\*\*Fix in your blog profile:\*\*/)
+  assert.match(row, /outstanding profile correction/)
+})
+
+test('a reject, interactive or parked, also shows the corrections', () => {
+  const s = read('skills/blog-post-workflow/SKILL.md')
+  assert.match(s, /- \*\*`reject`\*\* → stop the loop; present the reject reason and the outstanding profile corrections/)
+  const row = s.split('\n').find((l) => l.includes('Park `review_escalation`'))
+  assert.match(row, /reviewer `reject`/)
+  assert.match(read('personas/editor.md'), /reach the owner even if the post is abandoned/)
+})
+
+test('the action items list the corrections apart from the publish steps', () => {
+  assert.match(read('templates/action-items.md'), /^## 8b\. Blog profile corrections \(for later posts, not needed to publish this one\)$/m)
+  assert.match(read('skills/blog-post-workflow/SKILL.md'), /\*\*§8b Blog profile corrections:\*\* the outstanding profile corrections/)
+})
+
+test('a blog template without §11 still gets it, and disputed sources support nothing', () => {
+  const r = read('skills/review-blog-post/SKILL.md')
+  assert.match(r, /resolved template has no §11 .*append the §11 section .*never edit the blog's template/)
+  assert.match(r, /A source the review has evidence against is no source/)
+  assert.match(r, /`needs_verification` or listed under Rejected/)
+  assert.doesNotMatch(r, /treat the feature as available or imminent/)
 })

@@ -172,7 +172,7 @@ Let `SLUG=<slug>`, `POST="$REPO/{content_dir}/$SLUG.md"`, `ASSETS="$REPO/{assets
 
       <one line: target keyword, author, word count, number of images, other posts that gained a link to this one>
 
-      <only when the checklist Notes hold `Profile corrections:`, otherwise leave this block out: "**Fix in your blog profile:** a review found these lines wrong; every later post reads them, so fix them at the source." then one bullet per correction: `<profile file>` line <N>: <what is true> (evidence: <evidence>)>
+      <only when there are outstanding profile corrections (blog-post-workflow SKILL.md Step 11.2), otherwise leave this block out: "**Fix in your blog profile:** a review found these lines wrong; every later post reads them, so fix them at the source." then one bullet per outstanding correction: `<profile file>` line <N>: <what is true>>
 
       **Internal files you can ignore:** `{drafts_dir}/_archive/<slug>/` (Pilcrino's research, plan and drafts for this post), `{remotion_dir}/src/<id>.tsx` and `{remotion_dir}/src/Root.tsx` (the image sources; only when this post has remotion slots), `{ops_dir}/featured-log/<date>-<slug>.md` (cover-style history).
       ```
